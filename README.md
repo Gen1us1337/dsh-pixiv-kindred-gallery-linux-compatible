@@ -11,7 +11,7 @@
 - npm：`dsh-pixiv-kindred-gallery-linux-compatible`
 - GitHub（本分支）：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible>
 - 原作者仓库（推荐优先）：<https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery>
-- 当前版本：**1.13.2**
+- 当前版本：**1.13.3**
 - 目标环境：**headless Linux 上的 DSH 0.3（CLI / web profile）**。运行时代码不含 Windows 专属分支或脚本。
 - 许可：**MIT**（免费使用、修改、再分发；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 
@@ -47,7 +47,7 @@
 ## 安装（推荐：npm）
 
 ```bash
-dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.2
+dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.3
 ```
 
 然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里只有一个「Pixiv 知心画廊」；刷 Pixiv 的登录 / 下载 / 定时等设置已并入画廊设置的一处（在设置页里展开「刷 Pixiv（已并入知心画廊）」），不再有独立的「刷 Pixiv」设置页，也不再创建第二个「刷 Pixiv」工作区。侧栏只有「知心画廊」工作区与入口。
@@ -110,6 +110,10 @@ dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery-linux-compa
    - 把「代理使用方式」设为 **`仅用配置代理（only）`**（要强制走 ShadowRelay 时；失败会明确报错，不会回退直连）；`prefer` 会回退到 env 代理/直连，`auto` 保持旧的直连优先行为；
    - 保持 `vpnAuto=false`；**不要把 `shadowrelay-client` 填进 `vpnPath`**（它启动后停在交互菜单，没有非交互启动参数；插件也不会去拉起它）。
 3. 点「检测本地代理端口」：只做本机回环 TCP 连接；可连即显示「本地 HTTP 代理端口已监听」（不代表上游服务器/白名单一定可用）。真正的验证用「测试经代理访问 Pixiv」（显式真实请求，走插件同一代理栈）；跑一轮前的预检/`ensureProxy` 也会验证。403 通常是 ShadowRelay 规则未覆盖该域名/端口，请到 ShadowRelay 自己的客户端规则页添加；502/504 通常是上游/目标问题。
+
+- **登录也走同一代理**（1.13.3 起）：手贴 `refresh_token` 的校验与换取 token 走 `lib/net.mjs` 的 `proxyUrl` / `proxyMode`；账号密码登录的 Playwright/Chromium OAuth 也显式设置 `proxy` 指向同一个 `proxyUrl`。只有 `PIXIV_LOGIN_CDP` 复用你外部已开的 CDP 浏览器时，那个浏览器自己的代理由你的启动环境决定。
+- **所有 Pixiv 业务请求**：API / 搜索 / 详情 / 下载 / 小说正文分别经 `lib/net.mjs` 或 Python MCP（注入同一 `proxyUrl` 环境变量）；`proxyMode=only` 下连「图片直连兜底」也会被禁用，不会绕过代理。视觉模型端点仍按其自身配置直连，不属于 Pixiv 请求。
+- **图片直连兜底**（画廊设置里的开关，默认开）按设计就是**不走代理**：它只在代理与其它路由都失败后，用 Pixiv 图片站固定 IP 直接 TLS 补图（无 SNI、不校验证书），因此不能用于隐藏出口 IP。需要全程只走 ShadowRelay 时请选 `proxyMode=only`（已自动禁用这条旁路），并可在画廊设置里再手动关闭「图片直连兜底」作双保险。
 
 **可选的规则 JSON（只能手动粘贴，不能文件导入）**
 

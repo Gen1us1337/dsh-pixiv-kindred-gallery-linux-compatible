@@ -1,6 +1,6 @@
 {
   "name": "dsh-pixiv-kindred-gallery-linux-compatible",
-  "version": "1.13.2",
+  "version": "1.13.3",
   "description": "Pixiv 知心画廊（DSH headless Linux 兼容分支；AI 生成，非原作者官方；原作作者春灯笼）：跑一轮 / 评分 / 作品库 / 口味画像的 DSH 插件，内置刷 Pixiv 的取图、登录、预览与保存能力，无需再单独安装 dsh-pixiv-scroll。推荐优先使用原作者原版。",
   "keywords": [
     "dsh",

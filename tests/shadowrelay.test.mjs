@@ -120,7 +120,7 @@ try {
   ok(cfgMod.DEFAULTS.proxyMode === 'auto', 'proxyMode 默认 auto')
   ok(cfgMod.normalizeCfg({ proxyMode: 'only' }).proxyMode === 'only', 'normalizeCfg 接受 only')
   ok(cfgMod.clampCfg({ proxyMode: 'bogus' }).proxyMode === 'auto', '非法的 proxyMode 回落到 auto')
-  const { setProxyProvider, proxyCandidates } = await import('../lib/net.mjs')
+  const { setProxyProvider, proxyCandidates, lastResortImage } = await import('../lib/net.mjs')
   const envKeys = ['PIXIV_GALLERY_PROXY', 'HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy']
   const oldEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]))
   const pUrl = 'http://127.0.0.1:17890'
@@ -131,6 +131,11 @@ try {
     setProxyProvider(() => ({ url: pUrl, mode: 'only' }))
     const only = await proxyCandidates({ force: true })
     ok(only.length === 1 && only[0] === pUrl, 'only → [proxyUrl]（无 env、无直连）')
+    let imageFallbackBlocked = false
+    try {
+      await lastResortImage('https://i.pximg.net/img-master/img/1.jpg', {}, new Error('proxy route failed'))
+    } catch (e) { imageFallbackBlocked = String(e?.message) === 'proxy route failed' }
+    ok(imageFallbackBlocked, 'only 模式下图片直连兜底也不会绕过代理')
     setProxyProvider(() => ({ url: pUrl, mode: 'prefer' }))
     const pref = await proxyCandidates({ force: true })
     ok(pref.length === 3 && pref[0] === pUrl && pref[1] === envUrl && pref[2] === '', 'prefer → [proxyUrl, env, 直连]')
@@ -172,6 +177,13 @@ try {
   ok(rBad.status === 400 && rBad.body?.ok === false, 'POST bootstrap 返回 400 且不保存')
   const rClear = await api.handle('POST', '/proxy/shadowrelay/rules', new URLSearchParams(), { clear: true })
   ok(rClear.status === 200 && rClear.body?.cleared === true && rClear.body?.rules?.present === false, 'POST clear 只清空插件快照')
+
+  console.log('[8] 登录 Pixiv 也与抓图走同一套代理（token 验证 / 浏览器登录）')
+  const loginSrc = readFileSync(new URL('../duty/lib/login-pixiv.mjs', import.meta.url), 'utf8')
+  ok(loginSrc.includes('net.proxiedRequest(TOKEN_URL'), '登录换 token 走 lib/net.mjs（proxyUrl / proxyMode）')
+  ok(!/await fetch\(TOKEN_URL/.test(loginSrc), '登录不再裸 fetch 绕过代理')
+  ok(/launchPersistentContext\([\s\S]*?\bproxy,/.test(loginSrc), 'Playwright 浏览器登录配置 proxy')
+  ok(/chromium\.launch\(\{ channel, headless: true, proxy \}\)/.test(loginSrc), '浏览器内换 token 的兜底也带 proxy')
 } finally {
   try { rmSync(tmpHome, { recursive: true, force: true }) } catch { /* ignore */ }
 }

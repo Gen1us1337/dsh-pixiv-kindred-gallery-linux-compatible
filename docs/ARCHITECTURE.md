@@ -58,13 +58,14 @@
 - 无桌面降级：`/restart-dsh` 返回 501 提示终端/systemd 重启；`/clipboard/file`、`/clipboard/works` 返回 501；文件夹选择框提示手填；`xdg-open` 有则用、无则忽略。`/dirs` 返回 `/`、`~`、`~/Downloads`、`~/.dsh` 等位置。
 - CLI 探测与 duty 的 `resolveDsh` 都只按 Linux 处理；`DSH_BIN` 可显式指向 Node 脚本或可执行文件。
 
-## ShadowRelay 本地代理（1.12.0）
+## ShadowRelay 本地代理（1.12.0 起）
 
 - `duty/lib/shadowrelay.mjs`：只读助手。`probeShadowRelay` 仅接受 `http://`、无 userinfo、无路径/查询的**回环地址**（127.0.0.0/8、localhost→127.0.0.1、::1），**只做 TCP 端口监听探活**（headless 无浏览器，不依赖 PAC；不访问 Pixiv，不调用 ShadowRelay 不存在的控制 API）。真实连通由 `/preflight`（`测试经代理访问 Pixiv`）或跑一轮前的 `ensureProxy` 验证。
 - `duty/lib/config.mjs` 的 `proxyMode`：`auto`（旧默认：直连→配置 proxyUrl→env）、`prefer`（配置 proxyUrl→env→直连）、`only`（只走配置 proxyUrl，失败不回退）。`lib/net.mjs` 的 `proxyCandidates` 支持三种顺序，并把模式/URL/env 放进缓存 key；`only` 无 URL 时返回空候选并在 `routeRequest` 报配置错误，`only` 不进入直连重试分支；`auto` 保留 deadProxy 冷却，`prefer/only` 不跳过配置代理。`index.js` 的 `setProxyProvider` 返回 `{url, mode}`。
 - `duty/lib/runner.mjs` 的 `ensureProxy`：`only` 且端口不通/没配置时返回 `ok:false` 中止；`shadowrelay-client` 路径（含 realpath basename）即使 `vpnAuto=true` 也不 spawn，提示用户手动在终端菜单启动。gallery 的 `/vpn/start` 同样有该 guard；`startVpn` 不会自动拉起 ShadowRelay。
+- 登录（1.13.3）：`duty/lib/login-pixiv.mjs` 的 `postToken` 改走 `lib/net.mjs` 的 `proxiedRequest`（同一 `proxyUrl` / `proxyMode`，不再裸 `fetch(TOKEN_URL)`）；Playwright 的 `launch` / `launchPersistentContext` 显式传 `proxy` 指向同一 `proxyUrl`。`only` 模式下 `lastResortImage` 也会直接抛错，禁用「图片直连兜底」，避免图片绕过代理。
 - 规则 JSON 粘贴：`POST /api/pixiv-duty/proxy/shadowrelay/rules`（`{text}` 或 `{clear:true}`）；只接受顶层白名单 `schemaVersion` / `kind` / `domains` / `ports` / `ipCidrs`；`client-bootstrap` / `client.json` 等含 token/服务器字段会因未知字段被拒，不回显/不落日志。规范化快照写插件自己的 `$DSH_HOME/pixiv-duty/shadowrelay-rules.json`（0600，原子写），不写 ShadowRelay 的 `~/.config/shadowrelay`。`GET /api/pixiv-duty/proxy/shadowrelay/status` 返回探活 + 快照摘要/覆盖警告（`pixiv.net` / `pximg.net` / `pixiv.org` 后缀覆盖 + 443；无快照时 `checked:false`，不误报缺失）。
-- UI：`duty/client.js` 的 `ShadowRelayPanel` + 网络区 `代理使用方式` 下拉；规则是手动粘贴的 textarea（headless 没有文件导入），绝不提供节点/IP 切换、轮换、订阅、延迟、出口 IP 查询按钮。
+- UI：`client.js` 的画廊设置 `GalleryProxySection`（`代理Url` / `代理使用方式` / `vpn*` 字段走 `/proxy/settings`）；规则是手动粘贴的 textarea（headless 没有文件导入），绝不提供节点/IP 切换、轮换、订阅、延迟、出口 IP 查询按钮。
 
 ## 测试
 

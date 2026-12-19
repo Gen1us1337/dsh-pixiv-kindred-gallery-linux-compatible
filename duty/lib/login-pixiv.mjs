@@ -18,6 +18,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { writeFileSync, chmodSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { loadCfg } from './config.mjs'
 
 const CLIENT_ID = 'MOBrBDS8blbauoSck0ZfDbtuzpyT'
 const CLIENT_SECRET = 'lsACyCD94FhDUtGTXi3QzcFE2uU1hqtDaKeqrdwj'
@@ -48,8 +49,38 @@ function appHeaders() {
   }
 }
 
-async function postToken(body) {
-  const res = await fetch(TOKEN_URL, {
+/**
+ * 登录/换取 token 必须和抓图走同一套代理配置（proxyUrl / proxyMode），不能再直接 fetch：
+ * 之前在 Node 里裸 fetch，会绕过刷Pixiv 的 `proxyUrl`（ShadowRelay/Clash），
+ * 用户看到的登录请求就“没走代理”。这里复用画廊的 lib/net.mjs（支持 CONNECT + 三种代理模式）。
+ */
+async function proxyNetForHome(home) {
+  const net = await import('../../lib/net.mjs')
+  try {
+    net.setProxyProvider(() => {
+      const c = loadCfg(home)
+      return { url: c.proxyUrl || '', mode: c.proxyMode || 'auto' }
+    })
+  } catch { /* 画廊已注入同一个 provider 时重复设置也无害 */ }
+  return { net, cfg: loadCfg(home) }
+}
+
+/** Playwright/Chrome 的 proxy 参数（只在配置了 proxyUrl 时启用；ShadowRelay 的 PAC 与此无关）。 */
+function playwrightProxy(cfg) {
+  const raw = String(cfg?.proxyUrl || '').trim()
+  if (!raw) return undefined
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return undefined
+    const p = { server: u.protocol + '//' + u.hostname + (u.port ? ':' + u.port : '') }
+    if (u.username) { p.username = decodeURIComponent(u.username); p.password = decodeURIComponent(u.password || '') }
+    return p
+  } catch { return undefined }
+}
+
+async function postToken(body, home) {
+  const { net } = await proxyNetForHome(home)
+  const res = await net.proxiedRequest(TOKEN_URL, {
     method: 'POST',
     headers: { ...appHeaders(), 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -57,11 +88,13 @@ async function postToken(body) {
       client_secret: CLIENT_SECRET,
       include_policy: 'true',
       ...body,
-    }),
+    }).toString(),
+    timeout: 30000,
   })
+  const text = res.body?.toString('utf8') || ''
   let json = {}
-  try { json = await res.json() } catch { /* 有时是空体 */ }
-  if (!res.ok || json?.error) {
+  try { json = JSON.parse(text) } catch { /* 有时是空体 */ }
+  if (res.status < 200 || res.status >= 300 || json?.error) {
     const code = json?.errors?.system?.message || json?.error || `HTTP ${res.status}`
     throw Object.assign(new Error(`换取 token 失败：${code}`), { code: 'TOKEN_EXCHANGE' })
   }
@@ -139,14 +172,15 @@ export async function loginWithToken({ refreshToken, home }) {
   const body = { grant_type: 'refresh_token', refresh_token: token }
   let t
   try {
-    t = await postToken(body)
+    t = await postToken(body, home)
   } catch (e) {
     try {
       const pw = await loadPlaywright()
       if (!pw) throw e
+      const proxy = playwrightProxy(loadCfg(home))
       let b = null
       for (const channel of channelCandidates()) {
-        try { b = await pw.chromium.launch({ channel, headless: true }); break } catch { /* 下一个 */ }
+        try { b = await pw.chromium.launch({ channel, headless: true, proxy }); break } catch { /* 下一个 */ }
       }
       if (!b) throw e
       try {
@@ -206,6 +240,7 @@ export async function loginWithBrowser({ mode = 'edge', pixivId, password, home,
   if (!pw) {
     return { ok: false, state: 'no_browser', message: '没装 playwright-core，改用手贴 refresh_token' }
   }
+  const proxy = playwrightProxy(loadCfg(home))
   const { chromium } = pw
   const { verifier, challenge } = makePkce()
   const url = `${LOGIN_URL}?code_challenge=${challenge}&code_challenge_method=S256&client=pixiv-android`
@@ -215,7 +250,7 @@ export async function loginWithBrowser({ mode = 'edge', pixivId, password, home,
   try {
     if (mode === 'cdp') {
       const cdp = process.env.PIXIV_LOGIN_CDP || 'http://127.0.0.1:9222'
-      onStep(`连接已开的浏览器：${cdp}`)
+      onStep(`连接已开的浏览器：${cdp}（CDP 浏览器自身的代理不由插件控制）`)
       browser = await chromium.connectOverCDP(cdp)
       context = browser.contexts()[0] || await browser.newContext()
     } else {
@@ -232,6 +267,7 @@ export async function loginWithBrowser({ mode = 'edge', pixivId, password, home,
           context = await chromium.launchPersistentContext(userDataDir, {
             channel,
             headless,
+            proxy,
             args: ['--disable-blink-features=AutomationControlled', ...(headless ? [] : ['--start-maximized'])],
             locale: 'zh-CN',
             viewport: headless ? { width: 1280, height: 900 } : null,
@@ -373,7 +409,7 @@ export async function loginWithBrowser({ mode = 'edge', pixivId, password, home,
     } catch (e1) {
       onStep(`浏览器内换取失败：${String(e1?.message || e1).slice(0, 140)}`)
       try {
-        t = await postToken(tokenBody)
+        t = await postToken(tokenBody, home)
       } catch (e2) {
         throw new Error(`两条换 token 通道都失败：${e1?.message || e1} ／ ${e2?.message || e2}`)
       }
