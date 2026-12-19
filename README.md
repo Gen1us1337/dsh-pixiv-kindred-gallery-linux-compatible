@@ -11,7 +11,7 @@
 - npm：`dsh-pixiv-kindred-gallery-linux-compatible`
 - GitHub（本分支）：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible>
 - 原作者仓库（推荐优先）：<https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery>
-- 当前版本：**1.13.1**
+- 当前版本：**1.13.2**
 - 目标环境：**headless Linux 上的 DSH 0.3（CLI / web profile）**。运行时代码不含 Windows 专属分支或脚本。
 - 许可：**MIT**（免费使用、修改、再分发；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 
@@ -47,7 +47,7 @@
 ## 安装（推荐：npm）
 
 ```bash
-dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.1
+dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.2
 ```
 
 然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里只有一个「Pixiv 知心画廊」；刷 Pixiv 的登录 / 下载 / 定时等设置已并入画廊设置的一处（在设置页里展开「刷 Pixiv（已并入知心画廊）」），不再有独立的「刷 Pixiv」设置页，也不再创建第二个「刷 Pixiv」工作区。侧栏只有「知心画廊」工作区与入口。

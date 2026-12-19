@@ -828,7 +828,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.13.1'
+    const CLIENT_BUILD = '1.13.2'
     /* 壁纸轮「每轮软收藏」的当前值：模块级持有，跑一轮时直接塞进 preset，
        不依赖它和 runOnce 是不是同一个组件作用域。 */
     const PG_WALL_BM = { v: 1500 }
@@ -12997,10 +12997,22 @@ function LookupSheet({ onClose, say, theme = '' }) {
         setBusy('test')
         setMsg('正在经配置代理访问 Pixiv（真实请求，可能需要几秒）…')
         try {
-          const r = await api('/preflight')
-          setMsg(r?.reachable
-            ? ('经代理测试：Pixiv 可访问' + (r.proxy ? '（' + r.proxy + '）' : '（直连）') + (r.loginOk ? '' : '；但账号未登录'))
-            : ('经代理测试未通过：' + String(r?.reason || r?.detail || '未知原因')))
+          /* 不能走 api()：/preflight 在「Pixiv 能连但账号未登录」时返回 ok:false + reachable:true + reason；
+             api() 会把 ok:false 当异常，而 preflight 用 reason 不是 error，结果只剩一句「HTTP 200」。
+             这里直接读原始响应，把“代理是否通”和“账号是否登录”分开显示。 */
+          const res = await fetch(BASE + '/preflight', { credentials: 'same-origin' })
+          const r = await res.json().catch(() => null)
+          if (!res.ok || !r) { setMsg('预检接口调用失败：HTTP ' + res.status); return }
+          if (r.reachable !== true) {
+            setMsg('经代理访问 Pixiv 未通过：' + String(r.reason || r.detail || '未知原因') + (r.loginError ? '；' + r.loginError : ''))
+            return
+          }
+          const via = r.proxy ? '（' + r.proxy + '）' : '（直连；若想强制走代理请选 only）'
+          if (!r.loginOk) {
+            setMsg('经代理访问 Pixiv 成功' + via + '；但账号未登录：' + String(r.loginError || r.reason || '请先在设置里登录 Pixiv'))
+            return
+          }
+          setMsg('经代理访问 Pixiv 成功' + via + '；账号已登录')
         } catch (e) { setMsg('经代理测试失败：' + String(e?.message ?? e)) } finally { setBusy('') }
       }
 
