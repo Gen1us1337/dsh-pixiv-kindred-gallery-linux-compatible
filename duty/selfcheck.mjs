@@ -312,7 +312,7 @@ try {
 } catch (e) { bad('agent 半端不可用', e) }
 
 /* 5. client 半端 */
-group('⑤ client 半端：自注册与 slot')
+group('⑤ client 半端：已并入画廊（不再单独注册 settings.section）')
 try {
   const source = readFileSync(join(ROOT, 'client.js'), 'utf8')
   let captured = null
@@ -340,21 +340,19 @@ try {
     Fragment: 'Fragment',
   }
   const mod = captured.factory((name) => (name === 'react' ? React : {}))
-  must(Array.isArray(mod.inject) && mod.inject.includes('slots'), `client inject = ${JSON.stringify(mod.inject)}`)
+  must(Array.isArray(mod.inject) && mod.inject.length === 0, `client inject = ${JSON.stringify(mod.inject)}（已并入画廊，不再 inject slots）`)
+  must(typeof mod.Panel === 'function', 'mod.Panel 已暴露，供知心画廊设置页嵌入')
 
   const f = fakeCtx(DSH_HOME, { withSlots: true })
   mod.apply(f.ctx)
-  const reg = f.slots.registered.find((r) => r.name === 'settings.section')
-  must(Boolean(reg), '注册到了 settings.section')
-  must(reg?.id === 'pixiv-duty', `slot id = ${reg?.id}（必须等于 entry id / 设置 ns）`)
-  must(reg?.label === '刷Pixiv', `slot label = ${reg?.label}`)
+  const regs = f.slots.registered.filter((r) => r.name === 'settings.section')
+  must(regs.length === 0, '不再注册独立的 settings.section（渲染在知心画廊设置页里）')
   must(source.includes('[data-px-sw]'), '样式里包含开关选择器（防止 CSS 丢）')
 
   // 面板能不能真的渲染出来：useEffect 依赖数组引用「后面才 const 定义」的变量时，
   // 渲染期就抛 ReferenceError，线上表现是设置页整片白 —— 这条断言专门拦这种白屏。
   try {
-    let node = reg.comp({})
-    if (typeof node?.type === 'function') node = node.type(node.props || {})
+    const node = mod.Panel({})
     must(Boolean(node), '设置面板 render 有返回（不是白屏）')
   } catch (e) { bad('设置面板一渲染就抛错（多半是 TDZ）', e) }
 } catch (e) { bad('client 半端不可用', e) }

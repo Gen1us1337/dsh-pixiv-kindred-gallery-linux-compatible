@@ -43,7 +43,8 @@ import {
 import { bridgePaths, dropToInbox, ensureBridge, exportDataset, ingestOutputs, trainStatus } from './lib/trainer.mjs'
 import { TAG_ALIAS } from './lib/tagalias.mjs'
 import { depsSnapshot, chromeExe, pixivScrollDir, playwrightCoreDir, loginPlaywrightStatus, installPlaywrightCore } from './lib/deps.mjs'
-import { isShadowRelayClientPath } from './duty/lib/shadowrelay.mjs'
+import { loadCfg as loadDutyCfg, saveCfg as saveDutyCfg } from './duty/lib/config.mjs'
+import { isShadowRelayClientPath, shadowrelayStatus, saveShadowRelayRules, clearShadowRelayRules } from './duty/lib/shadowrelay.mjs'
 
 /**
  * 1.9.0 起「刷 Pixiv」（原 dsh-pixiv-scroll / dafayu-pixiv-duty）已经内嵌进画廊的 duty/ 目录：
@@ -100,7 +101,7 @@ const MAX_BODY = 1024 * 1024
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const WORK_CONCURRENCY = Math.max(1, Number(process.env.PIXIV_GALLERY_WORK_CONCURRENCY) || 3)
 
-const GALLERY_VERSION = '1.12.0'
+const GALLERY_VERSION = '1.13.0'
 const GALLERY_REPO = 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery'
 /* 本次 DSH 启动的身份：前端拿它判断「检索对话要不要清」（换进程＝算一次新的 DSH） */
 const BOOT_ID = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -1306,7 +1307,7 @@ const probeNetwork = async () => {
       return { ok: true, started: false, note: '代理端口已经在监听，不用再启动', vpn: { ...conf, portOpen: true } }
     }
     if (!conf.required) return { ok: false, started: false, error: '刷Pixiv 里没有配置代理地址（proxyUrl），现在是直连', vpn: { ...conf, portOpen: false } }
-    if (!conf.exe) return { ok: false, started: false, error: '刷Pixiv 里没填代理软件路径：设置 → 网络 → 代理软件路径', vpn: { ...conf, portOpen: false } }
+    if (!conf.exe) return { ok: false, started: false, error: '没填代理软件路径：设置 → 知心画廊 → 网络代理', vpn: { ...conf, portOpen: false } }
     if (!conf.exeExists) return { ok: false, started: false, error: '代理软件路径指向的文件不存在：' + conf.exe, vpn: { ...conf, portOpen: false } }
     /* ShadowRelay 客户端是交互式终端菜单，没有非交互的「启动代理」参数；绝不能把它当普通 VPN 拉起。 */
     if (isShadowRelayClientPath(conf.exe)) {
@@ -4133,6 +4134,51 @@ function maybeQueueQuickDownload(id, score) {
       handler: async () => bad(410, '1.9.0 起刷 Pixiv 已内嵌进画廊（duty/），不需要再安装 dsh-pixiv-scroll'),
     },
 
+    /* 画廊侧的代理设置：字段仍存 $DSH_HOME/pixiv-duty/config.json（同一份配置供 gallery net.mjs 与 duty 使用），
+       但 UI 统一放在「知心画廊设置」里，不再需要另一个「刷Pixiv」设置页。 */
+    '/proxy/settings': {
+      methods: ['GET', 'POST'],
+      handler: async (q, body) => {
+        try {
+          const pick = (c) => ({
+            proxyUrl: c.proxyUrl || '', proxyMode: c.proxyMode || 'auto',
+            vpnAuto: c.vpnAuto !== false, vpnPath: c.vpnPath || '', vpnWaitSec: c.vpnWaitSec || 25,
+          })
+          if (body === undefined) return ok({ ok: true, config: pick(loadDutyCfg(pixiv)) })
+          const patch = {}
+          if (body.proxyUrl !== undefined) patch.proxyUrl = String(body.proxyUrl || '').trim().slice(0, 500)
+          if (body.proxyMode !== undefined) patch.proxyMode = ['auto', 'prefer', 'only'].includes(String(body.proxyMode)) ? String(body.proxyMode) : 'auto'
+          if (body.vpnAuto !== undefined) patch.vpnAuto = Boolean(body.vpnAuto)
+          if (body.vpnPath !== undefined) patch.vpnPath = String(body.vpnPath || '').trim().slice(0, 500)
+          if (body.vpnWaitSec !== undefined) patch.vpnWaitSec = Math.max(3, Math.min(120, Number(body.vpnWaitSec) || 25))
+          if (!Object.keys(patch).length) return bad(400, '没有可保存的代理设置')
+          try { mkdirSync(pixiv, { recursive: true }) } catch { /* saveDutyCfg 会给出错误 */ }
+          return ok({ ok: true, config: pick(saveDutyCfg(pixiv, patch)) })
+        } catch (e) { return bad(500, '代理设置不可用：' + String(e?.message ?? e).slice(0, 160)) }
+      },
+    },
+    '/proxy/shadowrelay/status': {
+      methods: ['GET'],
+      handler: async () => {
+        try { return ok(await shadowrelayStatus({ home: pixiv, proxyUrl: loadDutyCfg(pixiv).proxyUrl })) } catch (e) { return bad(500, String(e?.message ?? e).slice(0, 160)) }
+      },
+    },
+    '/proxy/shadowrelay/rules': {
+      methods: ['POST'],
+      handler: async (q, body) => {
+        try {
+          if (body?.clear === true) {
+            const r = clearShadowRelayRules(pixiv)
+            if (!r.ok) return bad(500, r.error || '清除规则快照失败')
+            return ok({ ...(await shadowrelayStatus({ home: pixiv, proxyUrl: loadDutyCfg(pixiv).proxyUrl })), cleared: true })
+          }
+          const r = saveShadowRelayRules(pixiv, String(body?.text ?? ''))
+          if (!r.ok) return bad(400, r.error || '规则不符合 ShadowRelay 规则文件格式')
+          return ok({ ...(await shadowrelayStatus({ home: pixiv, proxyUrl: loadDutyCfg(pixiv).proxyUrl })), saved: true, save: r })
+        } catch (e) { return bad(500, '规则快照处理失败：' + String(e?.message ?? e).slice(0, 160)) }
+      },
+    },
+
     '/status': {
       methods: ['GET'],
       handler: () => {
@@ -4800,7 +4846,7 @@ function maybeQueueQuickDownload(id, score) {
             try {
               const thumb = t?.thumb ? join(home, t.thumb) : ''
               if (thumb && existsSync(thumb)) rmSync(thumb, { force: true })
-              const rel = t?.pendingRel ? join(pixiv, 'workspace', t.pendingRel) : ''
+        const rel = t?.pendingRel ? join(workspaceDirOf(pixiv), t.pendingRel) : ''
               if (rel && existsSync(rel)) rmSync(rel, { recursive: true, force: true })
               delete perRound[id]
               purged++
@@ -6793,7 +6839,7 @@ function maybeQueueQuickDownload(id, score) {
           : ''
         if (!reachable && vpn && vpn.required && !vpn.portOpen) {
           hint = 'VPN 没开：刷Pixiv 配置的代理 ' + vpn.host + ':' + vpn.port + ' 没有在监听'
-            + (vpn.autoStart && vpn.exeExists ? '（配置了自动拉起，可以直接点「启动 VPN 并重试」）' : '（刷Pixiv 设置 → 网络 里填好代理软件路径并打开自动拉起）')
+            + (vpn.autoStart && vpn.exeExists ? '（配置了自动拉起，可以直接点「启动 VPN 并重试」）' : '（知心画廊设置 → 网络代理 里填好代理软件路径并打开自动拉起）')
         } else if (!reachable && net) {
           if (Array.isArray(net.vpnPorts) && net.vpnPorts.length) hint = '代理端口在（' + net.vpnPorts.join('/') + '），但 pixiv 没响应：节点可能被限流，或需要在浏览器里重新过一遍验证'
           else if (net.directOk) hint = '本机没开代理，现在走的是直连：pixiv 对直连通常要求验证或直接限流'
@@ -9625,6 +9671,7 @@ export function apply(ctx) {
   /* 这里原来是「读整个 200KB 文件 → 拼一行 → 整块写回」，每写一行日志就是 O(文件大小) 的同步 IO。
      下载/评分循环里一秒钟能写十几行，等于每一行都在重写 200KB。改成追加，只有超过上限时才轮转一次。 */
   let logBytes = -1
+  const legacyDutyWsPaths = []
   const log = (m) => {
     try {
       const line = `[${new Date().toISOString()}] ${m}\n`
@@ -9646,8 +9693,29 @@ export function apply(ctx) {
      它负责 /api/pixiv-duty/* 与 /pixiv-duty/api/* 路由、预览页回环服务、工具集、
      工作区与谷时定时器。等 tools 服务就绪后再启动：它的 toolset 会向 ctx.tools 注册工具。
      用动态 import 包一层 try/catch：内置部分有闪失也不该让画廊主功能整块不激活。 */
-  try {
-    let dutyBooted = false
+      try {
+        /* 1.13.0：把内嵌刷 Pixiv 的会话工作区并入「知心画廊」这一个工作区，不再注册第二个「刷Pixiv」工作区。
+           旧数据原样保留在 ~/.dsh/pixiv-duty/workspace；首次升级时把缺失的文件复制到画廊工作区（不覆盖已有文件）。 */
+        try {
+          try { mkdirSync(pixiv, { recursive: true }) } catch { /* saveDutyCfg 会给出错误 */ }
+          const dc = loadDutyCfg(pixiv)
+          const curWs = String(dc.workspaceDir || '').trim()
+          const oldDefaultWs = resolve(join(pixiv, 'workspace'))
+          const targetWs = resolve(home)
+          const curResolved = curWs ? resolve(curWs) : oldDefaultWs
+          if (curResolved !== targetWs) {
+            if (curWs && curResolved !== oldDefaultWs) legacyDutyWsPaths.push(curResolved)
+            if (existsSync(curResolved)) {
+              try {
+                mkdirSync(home, { recursive: true })
+                cpSync(curResolved, home, { recursive: true, force: false, errorOnExist: false })
+              } catch (e) { log('旧刷 Pixiv 工作区文件迁移失败（继续使用画廊工作区）：' + String(e?.message ?? e).slice(0, 160)) }
+            }
+            saveDutyCfg(pixiv, { workspaceDir: home })
+            log('刷 Pixiv 工作区已并入知心画廊工作区：' + home)
+          }
+        } catch (e) { log('刷 Pixiv 工作区并入检查失败：' + String(e?.message ?? e).slice(0, 160)) }
+        let dutyBooted = false
     const bootDuty = (dutyCtx) => {
       if (dutyBooted) return
       dutyBooted = true
@@ -9713,6 +9781,23 @@ export function apply(ctx) {
               log(`工作区显示名已更新：${ws.title} -> ${GALLERY_WORKSPACE_TITLE}`)
             }
           } catch (e) { log(`工作区显示名更新跳过：${e?.message ?? e}`) }
+          /* 1.13.0：旧版本内嵌 duty 曾注册过单独的「刷Pixiv」工作区（path=<pixiv-duty>/workspace）。
+             新会话已全部并入知心画廊；空的旧记录顺手移除；有历史会话则保留（不丢旧会话）。 */
+          try {
+            const oldDir = resolve(join(pixiv, 'workspace'))
+            const all = typeof reg.list === 'function' ? (reg.list() || []) : []
+            const old = all.find((x) => x && String(x.id) !== String(ws?.id) && x.path &&
+              (resolve(x.path) === oldDir || legacyDutyWsPaths.includes(resolve(x.path))))
+            if (old) {
+              const count = Array.isArray(old.sessionIds) ? old.sessionIds.length : 0
+              if (!count && typeof reg.delete === 'function') {
+                await reg.delete(old.id)
+                log('已移除空的旧「刷Pixiv」工作区记录；新会话都在知心画廊')
+              } else {
+                log(`旧「刷Pixiv」工作区仍有 ${count} 个历史会话，保留其记录；新会话已并入知心画廊`)
+              }
+            }
+          } catch (e) { log('旧「刷Pixiv」工作区记录清理跳过：' + String(e?.message ?? e).slice(0, 140)) }
           log(`工作区就绪：${home}`)
         })
         .catch((e) => log(`工作区注册失败（可能已存在）：${e?.message ?? e}`))

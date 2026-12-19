@@ -77,8 +77,20 @@ console.log('[1] 路由注册与状态')
   ok(fetchRoutes.has('/api/pixiv-gallery/vision/test'), '/vision/test 已注册')
   ok(!fetchRoutes.has('/api/pixiv-gallery/vision/hub/install'), '/vision/hub/install 已移除（不再依赖 dsh-providers-hub）')
   const st = await call('/status')
-  ok(st.status === 200 && st.data?.version === '1.12.0', '/status 版本 = 1.12.0')
+  ok(st.status === 200 && st.data?.version === '1.13.0', '/status 版本 = 1.13.0')
   ok(st.data?.pixivDep?.pluginInstalled === true, '/status 的 pixivDep.pluginInstalled = true（内嵌）')
+
+  /* 1.13.0：代理设置与 ShadowRelay 助手都在画廊侧路由，duty 不再单独挂设置页。 */
+  const ps0 = await call('/proxy/settings')
+  ok(ps0.status === 200 && ps0.data?.config?.proxyMode === 'auto', '画廊 /proxy/settings 可读（proxyMode 默认 auto）')
+  const ps1 = await call('/proxy/settings', 'POST', { proxyUrl: 'http://127.0.0.1:17890', proxyMode: 'only', vpnAuto: false })
+  ok(ps1.status === 200 && ps1.data?.config?.proxyUrl === 'http://127.0.0.1:17890' && ps1.data?.config?.proxyMode === 'only' && ps1.data?.config?.vpnAuto === false, '画廊 /proxy/settings 可写（代理地址/only/vpnAuto=false）')
+  const sr0 = await call('/proxy/shadowrelay/status')
+  ok(sr0.status === 200 && sr0.data?.defaultProxyUrl === 'http://127.0.0.1:17890' && sr0.data?.listening === false, '画廊 /proxy/shadowrelay/status 只做 TCP 探活且返回默认地址')
+  const sr1 = await call('/proxy/shadowrelay/rules', 'POST', { text: JSON.stringify({ domains: ['pixiv.net', 'pximg.net', 'pixiv.org'], ports: [443] }) })
+  ok(sr1.status === 200 && sr1.data?.saved === true && sr1.data?.rules?.present === true, '画廊 /proxy/shadowrelay/rules 可保存规则快照')
+  const sr2 = await call('/proxy/shadowrelay/rules', 'POST', { text: JSON.stringify({ token: 'secret', serverHost: 'x', domains: ['pixiv.net'], ports: [443] }) })
+  ok(sr2.status === 400, '画廊侧也拒绝含 token 的 bootstrap JSON')
 }
 
 console.log('[2] /vision/providers 来源与模型清单')

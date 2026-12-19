@@ -210,111 +210,6 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    /**
-     * ShadowRelay 本地代理助手：只探活本机 HTTP 代理 /proxy.pac，并允许手动粘贴规则 JSON 快照。
-     * ShadowRelay 没有节点/出口 IP/轮换/订阅接口 —— 这里不提供这些假功能，也绝不会启动或修改它。
-     */
-    function ShadowRelayPanel({ cfg, save }) {
-      const DEFAULT = 'http://127.0.0.1:17890'
-      const [st, setSt] = React.useState(null)
-      const [busy, setBusy] = React.useState('')
-      const [rulesText, setRulesText] = React.useState('')
-      const [msg, setMsg] = React.useState('')
-
-      const refresh = React.useCallback(async (quiet = false) => {
-        setBusy('check')
-        if (!quiet) setMsg('')
-        try {
-          const r = await jget('/proxy/shadowrelay/status')
-          setSt(r)
-        } catch (e) {
-          setSt({ ok: false, error: String(e?.message || e) })
-        } finally { setBusy('') }
-      }, [])
-      React.useEffect(() => { void refresh(true) }, [refresh])
-      React.useEffect(() => {
-        if (st?.rules?.present && !rulesText) {
-          try {
-            setRulesText(JSON.stringify({
-              schemaVersion: 1, kind: 'shadowrelay-rules',
-              domains: st.rules.domains || [], ports: st.rules.ports || [], ipCidrs: st.rules.ipCidrs || [],
-            }, null, 2))
-          } catch { /* ignore */ }
-        }
-      }, [st])
-
-      const useDefault = async () => {
-        setBusy('default')
-        try {
-          await save({ proxyUrl: DEFAULT, vpnAuto: false })
-          await refresh(true)
-          setMsg('已填入 ShadowRelay 默认地址并关闭自动拉起（vpnAuto=false）。仍会保留你原来的代理使用方式，请按需选择「仅用配置代理」。')
-        } catch (e) { setMsg('保存失败：' + String(e?.message || e)) } finally { setBusy('') }
-      }
-      const saveRules = async () => {
-        if (!rulesText.trim()) { setMsg('请先粘贴规则 JSON 内容'); return }
-        setBusy('rules')
-        try {
-          const r = await jpost('/proxy/shadowrelay/rules', { text: rulesText })
-          setSt(r)
-          const sm = r?.rules?.summary || {}
-          setMsg(`规则快照已保存到插件自己的目录（${sm.domains || 0} 个域名 / ${sm.ports || 0} 个端口 / ${sm.ipCidrs || 0} 条 CIDR）。不会修改 ShadowRelay 的配置或当前生效规则。`)
-        } catch (e) { setMsg('规则不符合：' + String(e?.message || e)) } finally { setBusy('') }
-      }
-      const clearRules = async () => {
-        setBusy('clear')
-        try {
-          const r = await jpost('/proxy/shadowrelay/rules', { clear: true })
-          setSt(r); setRulesText('')
-          setMsg('已清空插件保存的规则快照（不会动 ShadowRelay 的规则文件）。')
-        } catch (e) { setMsg('清空失败：' + String(e?.message || e)) } finally { setBusy('') }
-      }
-
-      const stLine = !st
-        ? '正在检测 ShadowRelay 本地代理…'
-        : st.ok === false
-          ? ('检测失败：' + String(st.error || ''))
-          : !st.configured
-            ? '尚未配置 proxyUrl。点「填入 ShadowRelay 默认地址」或在上面的代理填入 http://127.0.0.1:17890。'
-            : st.ready
-              ? '✓ 本地代理已就绪：' + st.proxyUrl + '（TCP + /proxy.pac 200；不代表上游服务器一定可用）'
-              : st.listening
-                ? ('端口在监听，但未确认 ShadowRelay：' + String(st.error || ''))
-                : ('未检测到：' + String(st.error || ''))
-      const rules = st?.rules
-      const cov = rules?.coverage || null
-      const notes = []
-      if (rules?.present) {
-        notes.push('已保存规则快照：' + (rules.summary?.domains || 0) + ' 个域名 / ' + (rules.summary?.ports || 0) + ' 个端口' + (rules.savedAt ? '（' + String(rules.savedAt).replace('T', ' ').slice(0, 19) + '）' : ''))
-        for (const w of (cov?.warnings || [])) notes.push('⚠ ' + w)
-        if (cov?.note) notes.push(cov.note)
-      } else {
-        notes.push('尚未粘贴规则快照（可选）。不粘贴也能使用 ShadowRelay；插件只是无法提示 Pixiv 域名/端口是否在本地规则里。')
-      }
-      return h('div', { 'data-px-shadowrelay': '', 'data-px-field': '', style: { marginTop: '6px', paddingTop: '10px', borderTop: '1px dashed rgba(127,127,127,.28)' } },
-        h('div', { 'data-px-label': '' }, 'ShadowRelay 本地代理助手'),
-        h('div', { 'data-px-note': '' }, 'ShadowRelay 是「单服务器 + 域名白名单」的本地 HTTP 代理，默认 http://127.0.0.1:17890。它没有切换节点 / 出口 IP / 轮换 / 订阅 / 延迟 接口，这里也不提供这些功能。需要你先在终端运行 shadowrelay-client 并选择开始代理；本插件不会启动、停止或修改 ShadowRelay。'),
-        h('div', { 'data-px-bar': '', style: { marginTop: '6px' } },
-          h('button', { 'data-px-btn': '', 'data-primary': '', type: 'button', disabled: busy !== '', onClick: () => void refresh(false) }, busy === 'check' ? '检测中…' : '重新检测'),
-          h('button', { 'data-px-btn': '', type: 'button', disabled: busy !== '', onClick: () => void useDefault() }, busy === 'default' ? '保存中…' : '填入 ShadowRelay 默认地址')),
-        h('div', { 'data-px-note': '', style: { marginTop: '6px' } }, stLine),
-        h('div', { 'data-px-note': '' }, '想强制全部请求都走它：把上面的「代理使用方式」设为「仅用配置代理（only）」——失败会明确报错，不会回退直连。'),
-        h('div', { 'data-px-label': '', style: { marginTop: '10px' } }, '规则 JSON（可选，只读检查）'),
-        h('div', { 'data-px-note': '' }, '请手动粘贴 ShadowRelay 的 rules.json / 导出的 shadowrelay-rules.json 内容（不是文件导入）。只接受 domains / ports / ipCidrs，可选 schemaVersion / kind。不要粘贴 client-bootstrap.json、client.json、server.json 或任何含 token/服务器信息的 JSON。'),
-        h('textarea', {
-          'data-px-ta': '', value: rulesText, rows: 7, spellCheck: false,
-          placeholder: '{\n  "schemaVersion": 1,\n  "kind": "shadowrelay-rules",\n  "domains": ["pixiv.net", "pximg.net", "pixiv.org"],\n  "ports": [443, 80],\n  "ipCidrs": []\n}',
-          onChange: (e) => setRulesText(e.target.value),
-          style: { width: '100%', minHeight: '120px', fontFamily: 'monospace', fontSize: '12px' },
-        }),
-        h('div', { 'data-px-bar': '', style: { marginTop: '6px' } },
-          h('button', { 'data-px-btn': '', 'data-primary': '', type: 'button', disabled: busy !== '' || !rulesText.trim(), onClick: () => void saveRules() }, busy === 'rules' ? '校验中…' : '验证并保存规则快照'),
-          rules?.present ? h('button', { 'data-px-btn': '', type: 'button', disabled: busy !== '', onClick: () => void clearRules() }, '清空已保存的规则') : null),
-        notes.map((text, i) => h('div', { key: 'sr-note-' + i, 'data-px-note': '', style: /^⚠/.test(text) ? { color: '#f59e0b' } : undefined }, text)),
-        msg ? h('div', { 'data-px-note': '', style: { marginTop: '5px', whiteSpace: 'pre-wrap' } }, msg) : null,
-        h('div', { 'data-px-note': '' }, '规则快照只保存在插件自己的目录（~/.dsh/pixiv-duty/shadowrelay-rules.json），不会写入 ~/.config/shadowrelay 或 ShadowRelay 的配置目录。它只代表复制时的规则，不代表 ShadowRelay 当前生效规则。'))
-    }
-
     function Panel() {
       const [cfg, setCfg] = React.useState(null)
       const [status, setStatus] = React.useState(null)
@@ -837,39 +732,6 @@ window.__ModuleLoader__.load({
             '选装联动：和 DSH 画廊一起用时，画廊会来读这里的轮次页、候选清单和缩略图，评分与点头下载都在画廊里；没装画廊本插件照样跑，只是没有评分界面。'),
         ),
 
-        /* 网络 */
-        h(Section, { title: '网络' },
-          h(TextField, {
-            label: '访问 Pixiv 的代理', note: '留空 = 直连；ShadowRelay 填 http://127.0.0.1:17890（本地 HTTP 代理，不需要用户名密码）',
-            value: cfg.proxyUrl, placeholder: 'http://127.0.0.1:17890',
-            onCommit: (v) => save({ proxyUrl: v.trim() }),
-          }),
-          h(Row, { label: '代理使用方式', note: 'auto=直连→配置代理→环境代理；prefer=配置代理→环境代理→直连；only=只用配置代理，失败不回退（ShadowRelay 推荐）' },
-            h('select', {
-              'data-px-in': '', style: { width: 220 }, value: cfg.proxyMode || 'auto',
-              onChange: (e) => save({ proxyMode: e.target.value }),
-            }, [
-              ['auto', '自动（直连优先）'], ['prefer', '优先配置代理（可回退）'], ['only', '仅用配置代理（不回退）'],
-            ].map(([v, t]) => h('option', { key: v, value: v }, t)))),
-          h(ShadowRelayPanel, { cfg, save }),
-          h(ToggleRow, {
-            label: '跑之前自动开代理（VPN）',
-            note: '仅用于会自己保持运行的 Clash / mihomo / 脚本等；不要填 shadowrelay-client（它需要手动在终端菜单启动）。关掉 = 不启动任何程序',
-            on: cfg.vpnAuto, onChange: (v) => save({ vpnAuto: v }),
-          }),
-          h(TextField, {
-            label: '代理软件主程序路径（可选，自动拉起）',
-            note: '会自己保持运行的代理程序路径（如 /usr/local/bin/mihomo）。不要填 shadowrelay-client：它启动后会停在交互菜单，没有可用的非交互启动参数。留空 = 不自动拉',
-            value: cfg.vpnPath, placeholder: '/usr/local/bin/mihomo',
-            onCommit: (v) => save({ vpnPath: v.trim() }),
-          }),
-          h(NumberField, {
-            label: '拉起后最多等几秒', note: '冷启动一般 5–15 秒；超时就放弃这一轮并写进 duty.log',
-            value: cfg.vpnWaitSec, min: 3, max: 120,
-            onCommit: (v) => save({ vpnWaitSec: v }),
-          }),
-        ),
-
         /* 小说 */
         novelOn ? h(Section, { title: '小说' },
           h(Row, { label: '粒度', note: 'auto = 短篇整篇、长篇选段' },
@@ -903,16 +765,11 @@ window.__ModuleLoader__.load({
         /* 工作区播报 */
         h(Section, { title: '工作区播报' },
           h(ToggleRow, {
-            label: '每轮把状态播报到工作区',
-            note: '在 DSH 里挂一个工作区，agent 会回复「下载成功 / 下载失败 / 搜寻无结果」并附下载目录',
+            label: '每轮把状态播报到「知心画廊」工作区',
+            note: '1.13.0 起刷 Pixiv 的会话和报告会话都在「知心画廊」这一个工作区里，不再建第二个「刷Pixiv」工作区；这里只控制是否把「下载成功 / 下载失败 / 搜寻无结果」的状态回复挂进去',
             on: cfg.notifyWorkspace, onChange: (v) => save({ notifyWorkspace: v }),
           }),
-          h(TextField, {
-            label: '工作区目录',
-            note: `空 = 插件家目录下的 workspace（当前：${status?.workspace?.path || '—'}）`,
-            value: cfg.workspaceDir || '', placeholder: '/root/.dsh/pixiv-duty/workspace',
-            onCommit: (v) => save({ workspaceDir: v }),
-          }),
+          h('div', { 'data-px-note': '' }, `当前工作区：${status?.workspace?.path || '—'}（固定为知心画廊工作区；旧配置里的自定义工作区目录已不再使用，避免出现第二个工作区）`),
           h('div', { 'data-px-bar': '' },
             h('button', {
               'data-px-btn': '',
@@ -949,19 +806,15 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots'],
+      inject: [],
+      Panel,
       apply(ctx) {
         const style = document.createElement('style')
         style.textContent = CSS
         document.head.appendChild(style)
         ctx.effect(() => () => style.remove(), 'dsh-pixiv-scroll: 设置页样式')
 
-        const slots = (typeof ctx.get === 'function' ? ctx.get('slots') : undefined) || ctx.slots
-        if (!slots?.inject || !slots?.register) return
-        ctx.effect(() => slots.inject('settings.section', () => slots.register(
-          { name: 'settings.section', id: 'pixiv-duty', order: 30, label: '刷Pixiv' },
-          () => h(Panel),
-        )), 'dsh-pixiv-scroll: 设置页')
+        /* 1.13.0：不再注册独立的「刷Pixiv」settings.section —— 设置面板由知心画廊设置嵌入渲染。 */
       },
     }
     }
@@ -975,7 +828,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.12.0'
+    const CLIENT_BUILD = '1.13.0'
     /* 壁纸轮「每轮软收藏」的当前值：模块级持有，跑一轮时直接塞进 preset，
        不依赖它和 runOnce 是不是同一个组件作用域。 */
     const PG_WALL_BM = { v: 1500 }
@@ -13076,6 +12929,153 @@ function LookupSheet({ onClose, say, theme = '' }) {
     h(PgJobCard, {})))
 }
 
+    /* 1.13.0：代理 / ShadowRelay 设置全部在画廊侧；duty 仅作为内部模块，不再单独注册设置页/工作区。 */
+    const pgCfgFrom = (c) => ({
+      proxyUrl: c?.proxyUrl || '', proxyMode: c?.proxyMode || 'auto',
+      vpnAuto: c?.vpnAuto !== false, vpnPath: c?.vpnPath || '', vpnWaitSec: Number(c?.vpnWaitSec) || 25,
+    })
+    function GalleryProxySection() {
+      const [form, setForm] = React.useState({ proxyUrl: '', proxyMode: 'auto', vpnAuto: true, vpnPath: '', vpnWaitSec: 25 })
+      const [st, setSt] = React.useState(null)
+      const [busy, setBusy] = React.useState('')
+      const [msg, setMsg] = React.useState('')
+      const [rulesText, setRulesText] = React.useState('')
+
+      const refresh = React.useCallback(async (quiet = false) => {
+        setBusy('load')
+        if (!quiet) setMsg('')
+        try {
+          const [s, r] = await Promise.all([api('/proxy/settings'), api('/proxy/shadowrelay/status')])
+          if (s?.config) setForm(pgCfgFrom(s.config))
+          setSt(r)
+        } catch (e) {
+          setSt({ ok: false, error: String(e?.message ?? e) })
+          setMsg('读取代理状态失败：' + String(e?.message ?? e))
+        } finally { setBusy('') }
+      }, [])
+      React.useEffect(() => { void refresh(true) }, [refresh])
+      React.useEffect(() => {
+        if (st?.rules?.present) {
+          setRulesText((prev) => prev || JSON.stringify({
+            schemaVersion: 1, kind: 'shadowrelay-rules',
+            domains: st.rules.domains || [], ports: st.rules.ports || [], ipCidrs: st.rules.ipCidrs || [],
+          }, null, 2))
+        }
+      }, [st])
+
+      const applyPatch = async (patch, okMsg) => {
+        setBusy('save')
+        try {
+          const r = await api('/proxy/settings', patch)
+          if (r?.config) setForm(pgCfgFrom(r.config))
+          await refresh(true)
+          setMsg(okMsg || '代理设置已保存')
+        } catch (e) { setMsg('保存代理设置失败：' + String(e?.message ?? e)) } finally { setBusy('') }
+      }
+      const saveSettings = () => applyPatch({ ...form, vpnWaitSec: Number(form.vpnWaitSec) || 25 }, '代理设置已保存')
+      const fillDefault = () => applyPatch({ proxyUrl: 'http://127.0.0.1:17890', vpnAuto: false },
+        '已填入 ShadowRelay 默认地址并关闭自动拉起（vpnAuto=false）。要确保失败时绝不回退直连，请把代理使用方式设为「仅用配置代理」。')
+      const saveRules = async () => {
+        if (!rulesText.trim()) { setMsg('请先粘贴 ShadowRelay 规则 JSON'); return }
+        setBusy('rules')
+        try {
+          const r = await api('/proxy/shadowrelay/rules', { text: rulesText })
+          setSt(r)
+          const sm = r?.rules?.summary || {}
+          setMsg(`规则快照已保存到插件自己的目录（${sm.domains || 0} 个域名 / ${sm.ports || 0} 个端口 / ${sm.ipCidrs || 0} 条 CIDR）。不会修改 ShadowRelay 的配置或当前生效规则。`)
+        } catch (e) { setMsg('规则不符合：' + String(e?.message ?? e)) } finally { setBusy('') }
+      }
+      const clearRules = async () => {
+        setBusy('clear')
+        try {
+          const r = await api('/proxy/shadowrelay/rules', { clear: true })
+          setSt(r); setRulesText('')
+          setMsg('已清空插件保存的规则快照（不会动 ShadowRelay 的规则文件）。')
+        } catch (e) { setMsg('清空失败：' + String(e?.message ?? e)) } finally { setBusy('') }
+      }
+      const testPixiv = async () => {
+        setBusy('test')
+        setMsg('正在经配置代理访问 Pixiv（真实请求，可能需要几秒）…')
+        try {
+          const r = await api('/preflight')
+          setMsg(r?.reachable
+            ? ('经代理测试：Pixiv 可访问' + (r.proxy ? '（' + r.proxy + '）' : '（直连）') + (r.loginOk ? '' : '；但账号未登录'))
+            : ('经代理测试未通过：' + String(r?.reason || r?.detail || '未知原因')))
+        } catch (e) { setMsg('经代理测试失败：' + String(e?.message ?? e)) } finally { setBusy('') }
+      }
+
+      const ready = st?.ready === true
+      const stLine = !st
+        ? '正在检测本地代理端口…'
+        : st.ok === false
+          ? ('检测失败：' + String(st.error || ''))
+          : !st.configured
+            ? '尚未配置代理。'
+            : ready
+              ? ('✓ 本地 HTTP 代理端口已监听：' + st.proxyUrl + '（不代表上游服务器一定可用；请用「测试经代理访问 Pixiv」验证）')
+              : ('未检测到本地 HTTP 代理：' + String(st.error || ''))
+      const rules = st?.rules
+      const cov = rules?.coverage || null
+      const notes = []
+      if (rules?.present) {
+        notes.push('已保存规则快照：' + (rules.summary?.domains || 0) + ' 个域名 / ' + (rules.summary?.ports || 0) + ' 个端口' + (rules.savedAt ? '（' + String(rules.savedAt).replace('T', ' ').slice(0, 19) + '）' : ''))
+        for (const w of (cov?.warnings || [])) notes.push('⚠ ' + w)
+        if (cov?.note) notes.push(cov.note)
+      } else {
+        notes.push('尚未粘贴规则快照（可选）。ShadowRelay 默认规则通常已覆盖 Pixiv 所需域名/端口；不粘贴也能用，插件只是无法提示覆盖情况。')
+      }
+      return h('div', { 'data-pg-h1block': '', 'data-h1c': 'blue', 'data-pg-proxyblock': '' },
+        h('div', { 'data-pg-group': '' }, '网络代理（ShadowRelay 兼容）'),
+        h('div', { 'data-pg-box': 'group' },
+          h('div', { 'data-pg-note2': '' }, 'ShadowRelay 是「单台自建服务器 + 域名白名单」的本机 HTTP 代理（默认 http://127.0.0.1:17890），不是节点池；没有切换节点 / 出口 IP / 轮换 / 订阅 / 延迟接口。headless Linux 没有浏览器，不需要也不使用 PAC。需要先在终端里运行 shadowrelay-client 并选择开始代理；本插件不会启动、停止或修改 ShadowRelay。'),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '8px 0' } },
+            h('span', {}, '访问 Pixiv 的代理'),
+            h('input', { 'data-pg-input': '', value: form.proxyUrl, placeholder: 'http://127.0.0.1:17890', spellCheck: false, style: { flex: '1 1 300px', minWidth: '200px' }, onChange: (e) => setForm((x) => ({ ...x, proxyUrl: e.target.value })) }),
+            h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: fillDefault }, '填入 ShadowRelay 默认地址')),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' } },
+            h('span', {}, '代理使用方式'),
+            h('select', { 'data-pg-input': '', value: form.proxyMode, onChange: (e) => setForm((x) => ({ ...x, proxyMode: e.target.value })) },
+              h('option', { value: 'auto' }, '自动（直连优先，旧默认）'),
+              h('option', { value: 'prefer' }, '优先配置代理（可回退）'),
+              h('option', { value: 'only' }, '仅用配置代理（失败不回退，ShadowRelay 推荐）')),
+            h('span', { 'data-pg-note2': '' }, 'only 不会偷偷回退到环境代理或直连')),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' } },
+            h('label', { 'data-pg-check': '' }, h('input', { type: 'checkbox', checked: !!form.vpnAuto, onChange: (e) => setForm((x) => ({ ...x, vpnAuto: e.target.checked })) }), '跑之前自动拉起代理程序'),
+            h('span', { 'data-pg-note2': '' }, '只用于会自己保持运行的 Clash / mihomo / 脚本；不要填 shadowrelay-client（它需要手动在终端菜单启动）')),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' } },
+            h('span', {}, '代理软件路径（可选）'),
+            h('input', { 'data-pg-input': '', value: form.vpnPath, placeholder: '/usr/local/bin/mihomo', spellCheck: false, style: { flex: '1 1 300px', minWidth: '200px' }, onChange: (e) => setForm((x) => ({ ...x, vpnPath: e.target.value })) }),
+            h('span', {}, '等待秒数'),
+            h('input', { 'data-pg-input': '', type: 'number', min: 3, max: 120, value: form.vpnWaitSec, style: { width: '80px' }, onChange: (e) => setForm((x) => ({ ...x, vpnWaitSec: Number(e.target.value) })) })),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '6px 0' } },
+            h('button', { 'data-pg-btn': '', 'data-primary': '', type: 'button', disabled: busy !== '', onClick: saveSettings }, busy === 'save' ? '保存中…' : '保存代理设置'),
+            h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: () => void refresh(false) }, busy === 'load' ? '检测中…' : '检测本地代理端口'),
+            h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: testPixiv }, busy === 'test' ? '测试中…' : '测试经代理访问 Pixiv')),
+          h('div', { 'data-pg-note2': '' }, stLine),
+          h('div', { 'data-pg-note2': '' }, '检测只做本机 TCP 端口监听；真实连通由「测试经代理访问 Pixiv」或跑一轮前的预检用插件正式请求栈验证。403 通常是 ShadowRelay 规则没覆盖该域名/端口，请到 ShadowRelay 自己的客户端规则页添加；502/504 通常是上游/目标问题。'),
+          msg ? h('div', { 'data-pg-note2': '', style: { whiteSpace: 'pre-wrap' } }, msg) : null,
+          h('div', { 'data-pg-note2': '', style: { marginTop: '10px', fontWeight: 700 } }, '规则 JSON（可选，只读检查；只能手动粘贴，无文件导入）'),
+          h('div', { 'data-pg-note2': '' }, '粘贴 ShadowRelay 的 rules.json 或导出的 shadowrelay-rules.json 内容。只接受 domains / ports / ipCidrs（可选 schemaVersion / kind）。不要粘贴 client-bootstrap.json、client.json、server.json 或任何含 token/服务器信息的 JSON。'),
+          h('textarea', { 'data-pg-input': '', value: rulesText, rows: 7, spellCheck: false, placeholder: '{\n  "schemaVersion": 1,\n  "kind": "shadowrelay-rules",\n  "domains": ["pixiv.net", "pximg.net", "pixiv.org"],\n  "ports": [443, 80],\n  "ipCidrs": []\n}', onChange: (e) => setRulesText(e.target.value), style: { width: '100%', minHeight: '110px', fontFamily: 'monospace', fontSize: '12px' } }),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '6px 0' } },
+            h('button', { 'data-pg-btn': '', 'data-primary': '', type: 'button', disabled: busy !== '' || !rulesText.trim(), onClick: () => void saveRules() }, busy === 'rules' ? '校验中…' : '验证并保存规则快照'),
+            rules?.present ? h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: () => void clearRules() }, '清空已保存的规则') : null),
+          notes.map((text, i) => h('div', { key: 'pg-sr-note-' + i, 'data-pg-note2': '', style: /^⚠/.test(text) ? { color: '#f59e0b' } : undefined }, text)),
+          h('div', { 'data-pg-note2': '' }, '规则快照只保存在插件自己的目录（~/.dsh/pixiv-duty/shadowrelay-rules.json），不会写入 ~/.config/shadowrelay 或 ShadowRelay 的配置目录；只代表复制时的规则，不代表 ShadowRelay 当前生效规则。'))
+      )
+    }
+
+    function DutyEmbeddedSection() {
+      const [open, setOpen] = React.useState(false)
+      return h('div', { 'data-pg-dutyembedopen': '' },
+        h('div', { 'data-pg-h1block': '', 'data-h1c': 'violet' },
+          h('div', { 'data-pg-group': '' }, '刷 Pixiv（已并入知心画廊）'),
+          h('div', { 'data-pg-note2': '' }, '搜索 / 登录 / 下载 / 定时等设置已经整合进本插件；不再注册独立的「刷Pixiv」插件设置页，也不再创建第二个「刷Pixiv」工作区。工作人员与定时会话都跑在「知心画廊」这一处。'),
+          h('button', { 'data-pg-btn': '', type: 'button', onClick: () => setOpen((v) => !v) }, open ? '收起刷 Pixiv 设置' : '展开刷 Pixiv 设置'),
+          open ? h('div', { 'data-pg-dutyembed': '' }, h(__dutyClient.Panel)) : null))
+    }
+
+
 function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = null, openPanel = '', autoReadPrefs = false }) {
       const [panel, setPanel] = React.useState('')
       /* 从跑轮前的拦截弹窗跳进来时，直接落在「视觉后端」那一栏 */
@@ -15013,6 +15013,8 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
         h('div', { 'data-pg-note2': '', 'data-pg-reloadnote': '', style: { marginTop: '-4px' }, 'data-tone': reloadBusy ? 'good' : (/^✗/.test(reloadMsg) ? 'warn' : '') },
           reloadMsg || '改了插件代码后点右上角「重启 DSH」：整个 DSH 会关闭并自动重新打开，index.js / lib 的改动全部生效。只改 client.js 重开面板即可，只改 lib\\fastrun.mjs / lib\\vision.mjs 不用重启（跑一轮时热重载）。'),
 
+        h(GalleryProxySection, {}),
+        h(DutyEmbeddedSection, {}),
         h('div', { 'data-pg-h1block': '', 'data-h1c': 'blue' },
         h('div', { 'data-pg-group': '', 'data-pixiv': '' }, '连接 Pixiv'),
         h('div', { 'data-pg-box': 'group' },

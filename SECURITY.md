@@ -16,7 +16,7 @@
 - 不读取浏览器密码库、系统凭据或无关文件。
 - 不会把 API 密钥、cookie 或偏好数据发到所配置的模型端点 / Pixiv 以外的地方（GitHub 更新是用户手动触发的操作）。
 - release 包内不含任何个人账号数据、`gallery.json`、`.npmrc`、日志或个性化预设。
-- ShadowRelay 助手只探活 `proxyUrl` 的**本机回环 HTTP** 端口与 `/proxy.pac`，不访问任意主机，不访问 Pixiv，也不调用不存在的 ShadowRelay 控制 API。
+- 代理助手只对 `proxyUrl` 的**本机回环 HTTP** 端口做 TCP 监听探活；headless Linux 不使用 PAC/浏览器，不访问任意主机，不访问 Pixiv（真正的连通测试是用户显式点击「测试经代理访问 Pixiv」或跑一轮前预检），也不调用不存在的 ShadowRelay 控制 API。
 - 规则 JSON 采用顶层白名单，拒绝 `client-bootstrap.json` / `client.json` 等含 token 或服务器信息的文件；拒绝时不回显原 JSON、不写盘、不写日志。若 token 已暴露，请在 ShadowRelay 服务端轮换。
 
 ## 报告安全问题

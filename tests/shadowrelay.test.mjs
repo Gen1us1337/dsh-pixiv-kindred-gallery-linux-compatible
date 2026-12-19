@@ -2,7 +2,7 @@
  * ShadowRelay 本地代理兼容回归（1.12.0）：
  *   · 规则 JSON 白名单（接受 rules.json / shadowrelay-rules.json，拒绝 bootstrap/client.json/token）
  *   · 规则覆盖：pixiv.net 覆盖 www.pixiv.net（反向不成立）
- *   · 只读探活：TCP + HEAD /proxy.pac（不访问 Pixiv）
+ *   · 只读探活：TCP 本地端口（headless 不依赖 PAC/浏览器；不访问 Pixiv）
  *   · proxyMode：auto / prefer / only；only 失败不回退
  *   · ensureProxy 不 spawn shadowrelay-client
  *   · duty 路由 smoke（不依赖 DSH）
@@ -83,40 +83,31 @@ try {
   const emptyCov = shadowrelayCoverage(null)
   ok(emptyCov.checked === false && emptyCov.ok === null && emptyCov.warnings.length === 1, '无快照时 checked=false，不产生“缺失覆盖”警告')
 
-  console.log('[4] 只读探活：TCP + HEAD /proxy.pac；不探测任意 host:port')
+  console.log('[4] headless 只读探活：只 TCP 连本机代理端口，不依赖 PAC/浏览器，不访问 Pixiv')
   const probes = []
-  const goodServer = http.createServer((req, res) => {
-    probes.push(req.method + ' ' + req.url)
-    if (req.method === 'HEAD' && req.url === '/proxy.pac') { res.writeHead(200, { 'content-type': 'application/x-ns-proxy-autoconfig' }); res.end(); return }
-    res.writeHead(404); res.end()
-  })
+  const goodServer = http.createServer((req) => { probes.push(req.method + ' ' + req.url); req.resume() })
   await new Promise((resolve) => goodServer.listen(0, '127.0.0.1', resolve))
   const goodPort = goodServer.address().port
   const st1 = await probeShadowRelay(`http://127.0.0.1:${goodPort}`, { timeoutMs: 500 })
-  ok(st1.configured === true && st1.listening === true && st1.pacOk === true && st1.ready === true, 'TCP + PAC 200 → ready')
-  ok(probes.length === 1 && probes[0] === 'HEAD /proxy.pac', '只请求 HEAD /proxy.pac，不访问 Pixiv/其它路径')
+  ok(st1.configured === true && st1.listening === true && st1.ready === true && st1.error === '', 'TCP 端口可连 → 本地 HTTP 代理端口已监听（ready）')
+  ok(probes.length === 0, '探活不向本地端口发 HTTP 请求/PAC，更不访问 Pixiv')
+  ok(!Object.prototype.hasOwnProperty.call(st1, 'pacOk'), '状态里不再有 PAC 检测字段')
   goodServer.close()
-
-  const pac404 = http.createServer((req, res) => { res.writeHead(404); res.end('no') })
-  await new Promise((resolve) => pac404.listen(0, '127.0.0.1', resolve))
-  const port404 = pac404.address().port
-  const st2 = await probeShadowRelay(`http://127.0.0.1:${port404}`, { timeoutMs: 500 })
-  ok(st2.listening === true && st2.pacOk === false && st2.ready === false, 'TCP 在但 PAC 404 → 不标已就绪')
-  ok(/proxy\.pac/.test(st2.error) && /404/.test(st2.error), '非 200 的错误说明提到 /proxy.pac 状态')
-  pac404.close()
 
   const portProbe = net.createServer()
   await new Promise((resolve) => portProbe.listen(0, '127.0.0.1', resolve))
   const closedPort = portProbe.address().port
   await new Promise((resolve) => portProbe.close(resolve))
   const st3 = await probeShadowRelay(`http://127.0.0.1:${closedPort}`, { timeoutMs: 300 })
-  ok(st3.configured === true && st3.listening === false && st3.pacOk === false && st3.ready === false, '端口没开 → 未检测到')
+  ok(st3.configured === true && st3.listening === false && st3.ready === false && /未检测到/.test(String(st3.error)), '端口没开 → 未检测到本地代理')
 
   const st4 = await probeShadowRelay('http://8.8.8.8:17890', { timeoutMs: 100 })
   ok(st4.configured === true && st4.listening === false && /回环/.test(String(st4.error)), '非回环 proxyUrl 不探测（SSRF 限制）')
   ok(normalizeLocalProxyUrl('http://localhost:17890').proxyUrl === 'http://127.0.0.1:17890', 'localhost 规范化为 127.0.0.1 再探活')
   ok(normalizeLocalProxyUrl('http://127.0.0.1:17890/other').ok === false, '带路径的 proxyUrl 拒绝')
   ok(normalizeLocalProxyUrl('socks5://127.0.0.1:17890').ok === false, 'SOCKS 不当作 ShadowRelay HTTP 代理探测')
+  const srSrc = readFileSync(new URL('../duty/lib/shadowrelay.mjs', import.meta.url), 'utf8')
+  ok(!srSrc.includes("'/proxy.pac'") && !srSrc.includes('httpHead'), '探活实现不再依赖 /proxy.pac 或浏览器 PAC')
 
   const stSaved = await shadowrelayStatus({ home: tmpHome, proxyUrl: `http://127.0.0.1:${goodPort}` })
   ok(stSaved.defaultProxyUrl === SHADOWRELAY_DEFAULT_PROXY && stSaved.rules.present === false, 'status 无快照时仍返回默认地址并标未粘贴')
@@ -124,7 +115,6 @@ try {
   const stSaved2 = await shadowrelayStatus({ home: tmpHome, proxyUrl: `http://127.0.0.1:${closedPort}` })
   ok(stSaved2.rules.present === true && stSaved2.rules.coverage.checked === true, 'status 带快照摘要与覆盖结果')
   clearShadowRelayRules(tmpHome)
-
   console.log('[5] proxyMode：auto 保持旧顺序；only 仅走配置代理、绝不回退')
   const cfgMod = await import('../duty/lib/config.mjs')
   ok(cfgMod.DEFAULTS.proxyMode === 'auto', 'proxyMode 默认 auto')

@@ -215,7 +215,7 @@ export async function ensureProxy(cfg, { log = () => {}, probeMs = 1500 } = {}) 
   const raw = String(cfg?.proxyUrl || '').trim()
   const mode = ['auto', 'prefer', 'only'].includes(cfg?.proxyMode) ? cfg.proxyMode : 'auto'
   if (!raw) {
-    if (mode === 'only') return { ok: false, error: '代理使用方式是「仅用配置代理（only）」，但没有填 proxyUrl（设置 → 网络）' }
+    if (mode === 'only') return { ok: false, error: '代理使用方式是「仅用配置代理（only）」，但没有填 proxyUrl（设置 → 知心画廊 → 网络代理）' }
     return { ok: true, note: '没配代理（直连）' }
   }
   const target = parseProxy(raw)
@@ -228,7 +228,7 @@ export async function ensureProxy(cfg, { log = () => {}, probeMs = 1500 } = {}) 
     return { ok: false, error: 'ShadowRelay 没有非交互启动方式：请在终端手动运行 shadowrelay-client 并选择「开始代理」（本插件不会启动、停止或修改 ShadowRelay）' }
   }
   if (!cfg?.vpnAuto || !exe) {
-    const why = !exe ? '没填代理软件路径（设置 → 网络 → 自动开代理）' : '自动拉起已关'
+    const why = !exe ? '没填代理软件路径（设置 → 知心画廊 → 网络代理）' : '自动拉起已关'
     if (mode === 'only') return { ok: false, error: `代理使用方式是「仅用配置代理（only）」，但 ${target.host}:${target.port} 不通（${why}）。请先在终端启动 ShadowRelay 并选择开始代理。` }
     log(`代理 ${target.host}:${target.port} 不通，${why} —— 照常开跑，pixiv 请求大概率会失败`)
     return { ok: true, note: `代理不通（${why}）` }

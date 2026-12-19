@@ -21,8 +21,8 @@
 - 路由**双通道**注册：
   - `ctx.connection.fetch.register({ path:'/api/pixiv-gallery/...' })`
   - `ctx.webServer.register({ kind:'prefix', path:'/pixiv-gallery/api', ... })`
-- duty 通过 `ctx.inject(['tools'], ...)` 拿到带工具服务的 ctx 后动态 `import('./duty/index.js')` 并调用它的 `apply`；于是 `pixiv_*` 工具、`/api/pixiv-duty/*`、预览服务与设置页「刷Pixiv」一起加载。
-- 主要路由组：`/status`、`/config`、`/presets`、`/run`、`/library*`、`/rounds*`、`/scores`、`/vision/*`、`/preferences/*`、`/update*`、`/restart-dsh`、`/pack/*`、`/clipboard/*`、`/dirs`、`/dlroot/check` 等。
+- duty 通过 `ctx.inject(['tools'], ...)` 拿到带工具服务的 ctx 后动态 `import('./duty/index.js')` 并调用它的 `apply`；于是 `pixiv_*` 工具、`/api/pixiv-duty/*`、预览服务与内嵌的刷 Pixiv 设置面板一起加载；但**不再单独注册** `settings.section id='pixiv-duty'` 或第二个「刷Pixiv」工作区。全部设置渲染在「知心画廊」设置页里（`DutyEmbeddedSection` 展开后嵌入 `__dutyClient.Panel`），全部会话（报告 + 刷 Pixiv）都在「知心画廊」工作区。
+- 主要路由组：`/status`、`/config`、`/proxy/*`、`/presets`、`/run`、`/library*`、`/rounds*`、`/scores`、`/vision/*`、`/preferences/*`、`/update*`、`/restart-dsh`、`/pack/*`、`/clipboard/*`、`/dirs`、`/dlroot/check` 等。
 
 ## 数据与预设
 
@@ -48,7 +48,7 @@
 
 - `window.__ModuleLoader__.load({ id: '<package name>', factory(require) { ... } })`。
 - `tools/merge-duty-client.mjs` 把 `duty/client.js` 的 `factory` 包成 `__dutyClientFactory` 插到 `const h = React.createElement` 之后，并在 `apply` 末尾调用 `__dutyClient.apply(ctx)`。**改过 `duty/client.js` 必须重跑该脚本。**
-- 注册的槽位包括 `settings.section`（知心画廊与刷 Pixiv）、`sidebar.panellist`、`sidebar.panellist.actions`、`main`、`conversation.view`、`conversation.session.header.views.actions`。
+- 注册的槽位包括 `settings.section`（只有知心画廊；刷 Pixiv 面板嵌入其设置页）、`sidebar.panellist`、`sidebar.panellist.actions`、`main`、`conversation.view`、`conversation.session.header.views.actions`。
 - `api(path, body)` 自动探测 `/api/pixiv-gallery` 与 `/pixiv-gallery/api` 两种基址。
 
 ## headless Linux 约束（1.11.x）
@@ -60,7 +60,7 @@
 
 ## ShadowRelay 本地代理（1.12.0）
 
-- `duty/lib/shadowrelay.mjs`：只读助手。`probeShadowRelay` 仅接受 `http://`、无 userinfo、无路径/查询的**回环地址**（127.0.0.0/8、localhost→127.0.0.1、::1），做 TCP 探活 + 本地直连 `HEAD /proxy.pac`，`ready = listening && pacOk`。不访问 Pixiv，不调用 ShadowRelay 不存在的控制 API。
+- `duty/lib/shadowrelay.mjs`：只读助手。`probeShadowRelay` 仅接受 `http://`、无 userinfo、无路径/查询的**回环地址**（127.0.0.0/8、localhost→127.0.0.1、::1），**只做 TCP 端口监听探活**（headless 无浏览器，不依赖 PAC；不访问 Pixiv，不调用 ShadowRelay 不存在的控制 API）。真实连通由 `/preflight`（`测试经代理访问 Pixiv`）或跑一轮前的 `ensureProxy` 验证。
 - `duty/lib/config.mjs` 的 `proxyMode`：`auto`（旧默认：直连→配置 proxyUrl→env）、`prefer`（配置 proxyUrl→env→直连）、`only`（只走配置 proxyUrl，失败不回退）。`lib/net.mjs` 的 `proxyCandidates` 支持三种顺序，并把模式/URL/env 放进缓存 key；`only` 无 URL 时返回空候选并在 `routeRequest` 报配置错误，`only` 不进入直连重试分支；`auto` 保留 deadProxy 冷却，`prefer/only` 不跳过配置代理。`index.js` 的 `setProxyProvider` 返回 `{url, mode}`。
 - `duty/lib/runner.mjs` 的 `ensureProxy`：`only` 且端口不通/没配置时返回 `ok:false` 中止；`shadowrelay-client` 路径（含 realpath basename）即使 `vpnAuto=true` 也不 spawn，提示用户手动在终端菜单启动。gallery 的 `/vpn/start` 同样有该 guard；`startVpn` 不会自动拉起 ShadowRelay。
 - 规则 JSON 粘贴：`POST /api/pixiv-duty/proxy/shadowrelay/rules`（`{text}` 或 `{clear:true}`）；只接受顶层白名单 `schemaVersion` / `kind` / `domains` / `ports` / `ipCidrs`；`client-bootstrap` / `client.json` 等含 token/服务器字段会因未知字段被拒，不回显/不落日志。规范化快照写插件自己的 `$DSH_HOME/pixiv-duty/shadowrelay-rules.json`（0600，原子写），不写 ShadowRelay 的 `~/.config/shadowrelay`。`GET /api/pixiv-duty/proxy/shadowrelay/status` 返回探活 + 快照摘要/覆盖警告（`pixiv.net` / `pximg.net` / `pixiv.org` 后缀覆盖 + 443；无快照时 `checked:false`，不误报缺失）。

@@ -1,6 +1,7 @@
 # 给 AI 助手看的（本仓库 = 一个 DSH 插件）
 
 `dsh-pixiv-scroll`（中文名「**刷Pixiv**」）：按用户口味刷 Pixiv，把**插画 / 漫画 / 中文小说**挑出来存到本地。
+1.13.0 起它是「知心画廊」的内部模块：不再单独注册设置页/工作区，设置面板由画廊设置嵌入。
 
 ## 帮用户安装时，按这个顺序
 
@@ -10,7 +11,7 @@
    dsh plugin --profile web add link:F:\Deepseek harness\dsh-pixiv-scroll
    ```
 3. ⚠️ **提醒用户重启一次 dsh**（bundle 层要重启才组装）。
-4. 进 **设置 → 刷Pixiv**：
+4. 进 **设置 → 知心画廊 → 展开「刷 Pixiv（已并入知心画廊）」**：
    - 点「**装依赖**」（建 venv + 装 pixivpy3 / mcp<2 / Pillow）
    - 点「**装依赖**」之后再用账号密码登录，或让用户手贴 `refresh_token`
    - 点「**测一下**」自检（凭证 / Python 依赖 / 保存目录）
@@ -66,7 +67,7 @@
 
 - `index.js` —— Web 宿主半端：设置页后端（`/pixiv-duty/api/*`）、谷时定时器、手动跑一轮
 - `agent.js` —— headless 子会话半端：只 `inject: ['tools']`，起 Python MCP、注册同一套工具
-- `client.js` —— 浏览器半端：`window.__ModuleLoader__.load` 自注册，挂 `settings.section`
+- `client.js` —— 内嵌浏览器半端：仍保留独立 loader 供自检；并入画廊后不再注册 `settings.section`，只导出 `Panel` 给画廊设置嵌入
 - `lib/config.mjs` —— Config schema（全字段 volatile）、默认值、钳制、双层读写
 - `lib/toolset.mjs` —— 12 个工具的契约与策略闸门（额度 / 分级 / 去重 / 磁盘）
 - `lib/save.mjs` —— 命名清洗、目录模板、原子落盘、`metadata.json`
@@ -76,7 +77,7 @@
 - `lib/http.mjs` —— 设置页后端
 - `vendor/pixiv-mcp/` —— 内置 Python MCP（只做网络与字节）
 - `prompts/duty.md` —— 一轮章程（用户可改；升级不被覆盖）
-- `selfcheck.mjs` —— `node selfcheck.mjs`，73 项断言，退出码 0 才算过
+- `selfcheck.mjs` —— `node selfcheck.mjs`，152 项断言，退出码 0 才算过
 
 ## 约定
 

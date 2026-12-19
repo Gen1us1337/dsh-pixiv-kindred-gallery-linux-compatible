@@ -29,7 +29,7 @@ dsh plugin --profile web add link:<插件目录>
 dsh plugin --profile web add dsh-pixiv-scroll
 ```
 
-装完**必须重启一次 dsh**（bundle 层要重启才组装）。然后进 **设置 → 刷Pixiv**。
+装完**必须重启一次 dsh**（bundle 层要重启才组装）。然后进 **设置 → 知心画廊 → 展开「刷 Pixiv（已并入知心画廊）」**（1.13.0 起不再有独立的「刷Pixiv」设置页/工作区）。
 
 ## 首次使用（三步）
 

@@ -5,7 +5,9 @@
  *   · 它是「自建单台服务器 + 域名/端口白名单」的本机 HTTP 代理（无 SOCKS、无节点池、无订阅）；
  *   · 本地代理默认 127.0.0.1:17890，仅在客户端已启动并连接服务器后才监听；
  *   · 没有切换节点 / 查询出口 IP / 轮换 IP / 刷新订阅 的控制 API；
- *   · 本地唯一的只读探活入口是 `GET/HEAD /proxy.pac`（200 = 代理已就绪）。
+ *   · PAC 只是给浏览器做自动配置用的脚本，不是代理数据面；headless Linux 没有浏览器，
+ *     **不要依赖 PAC**。ShadowRelay 本地端口本身就是标准 HTTP 代理（支持 CONNECT），
+ *     Node 端用 `proxyUrl` 显式走该端口即可；状态轮询只做本地 TCP 探活。
  *
  * 因此这里只做三件事，且**绝不启动、停止或修改 ShadowRelay**：
  *   1. 对 proxyUrl 做本机回环 TCP 探活 + 直连 HEAD /proxy.pac；
@@ -13,7 +15,6 @@
  *   3. 把规范化后的规则快照保存在插件自己的目录（不写 ShadowRelay 的配置目录）。
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
-import http from 'node:http'
 import net from 'node:net'
 import { basename, join } from 'node:path'
 
@@ -26,8 +27,6 @@ const MAX_DOMAINS = 256
 const MAX_PORTS = 64
 const MAX_CIDRS = 256
 const RULE_KEYS = new Set(['schemaVersion', 'kind', 'domains', 'ports', 'ipCidrs'])
-
-const sleepFree = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** 只接受回环地址（127.0.0.0/8、::1、localhost）；不把该探针变成任意 host:port 的 SSRF 工具。 */
 export function isLoopbackHost(hostname) {
@@ -225,49 +224,27 @@ function tcpProbe(host, port, timeoutMs) {
   })
 }
 
-function httpHead(host, port, path, timeoutMs) {
-  return new Promise((resolve, reject) => {
-    let done = false
-    const finish = (fn, value) => { if (done) return; done = true; fn(value) }
-    const req = http.request({ host, port, path, method: 'HEAD', timeout: timeoutMs, headers: { accept: '*/*' } }, (res) => {
-      res.resume()
-      finish(resolve, Number(res.statusCode) || 0)
-    })
-    req.on('timeout', () => { req.destroy(new Error('timeout')) })
-    req.on('error', (e) => finish(reject, e))
-    req.end()
-  })
-}
-
-/** 本机探活：TCP + 直连 HEAD /proxy.pac；ready 必须两者都通过。不访问 Pixiv。 */
+/** 本机探活（headless）：只做回环 TCP 连接。不访问 Pixiv，也不依赖 PAC（浏览器专用）。 */
 export async function probeShadowRelay(proxyUrl, { timeoutMs = 800 } = {}) {
   const norm = normalizeLocalProxyUrl(proxyUrl)
   if (!norm.ok) {
-    return { configured: Boolean(String(proxyUrl || '').trim()), proxyUrl: '', listening: false, pacOk: false, ready: false, error: norm.error }
+    return { configured: Boolean(String(proxyUrl || '').trim()), proxyUrl: '', listening: false, ready: false, error: norm.error }
   }
   const listening = await tcpProbe(norm.host, norm.port, timeoutMs)
   if (!listening) {
     return {
-      configured: true, proxyUrl: norm.proxyUrl, listening: false, pacOk: false, ready: false,
-      error: '未检测到本机代理端口在监听；请先在终端启动 shadowrelay-client 并选择开始代理（本插件不会自动启动 ShadowRelay）',
+      configured: true, proxyUrl: norm.proxyUrl, listening: false, ready: false,
+      error: '未检测到本机 HTTP 代理端口在监听；请先在终端启动 shadowrelay-client 并选择开始代理（本插件不会自动启动 ShadowRelay）',
     }
   }
-  try {
-    const status = await httpHead(norm.host, norm.port, '/proxy.pac', timeoutMs)
-    const pacOk = status === 200
-    return {
-      configured: true, proxyUrl: norm.proxyUrl, listening: true, pacOk, ready: pacOk,
-      error: pacOk ? '' : `端口在监听，但 /proxy.pac 返回 ${status}（可能不是 ShadowRelay，或客户端尚未就绪）`,
-    }
-  } catch (e) {
-    return {
-      configured: true, proxyUrl: norm.proxyUrl, listening: true, pacOk: false, ready: false,
-      error: '端口在监听，但读取 /proxy.pac 失败：' + String(e?.message ?? e).slice(0, 120),
-    }
+  return {
+    configured: true, proxyUrl: norm.proxyUrl, listening: true, ready: true,
+    error: '',
+    note: '本地 HTTP 代理端口已监听；这不代表上游服务器/白名单一定可用，真实连通请以经代理访问 Pixiv 的预检为准。',
   }
 }
 
-/** 供 duty 设置路由返回的状态对象：探活 + 规则快照摘要/覆盖提示。 */
+/** 供设置路由返回的状态对象：TCP 探活 + 可选规则快照摘要/覆盖提示（不依赖 PAC）。 */
 export async function shadowrelayStatus({ home, proxyUrl } = {}) {
   const probe = await probeShadowRelay(proxyUrl)
   const saved = home ? readShadowRelayRules(home) : null
@@ -299,5 +276,3 @@ export function isShadowRelayClientPath(p) {
   try { names.push(realpathSync(raw)) } catch { /* 文件不存在时仍按原路径名判断 */ }
   return names.some((x) => /^(shadowrelay-client|shadowrelay)(\.exe)?$/i.test(basename(x)))
 }
-
-export { sleepFree }

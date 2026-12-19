@@ -49,10 +49,10 @@ export async function ensureWorkspace(ctx, home, cfg) {
   }
 
   try {
-    const ws = await reg.create(dir, '刷Pixiv')
+    const ws = await reg.create(dir, '知心画廊')
     let real = dir
     try { real = realpathSync.native ? realpathSync.native(dir) : realpathSync(dir) } catch { /* 忽略 */ }
-    return { ok: true, path: real, id: ws?.id ? String(ws.id) : undefined, title: ws?.title || '刷Pixiv' }
+    return { ok: true, path: real, id: ws?.id ? String(ws.id) : undefined, title: ws?.title || '知心画廊' }
   } catch (e) {
     return { ok: false, path: dir, note: `注册失败：${String(e?.message ?? e).slice(0, 200)}` }
   }
@@ -86,7 +86,7 @@ export async function adoptSessions(ctx, { home, cfg, since = 0, log = () => {} 
   try { mkdirSync(dir, { recursive: true }) } catch { /* 忽略 */ }
 
   let ws
-  try { ws = await reg.create(dir, '刷Pixiv') } catch (e) {
+  try { ws = await reg.create(dir, '知心画廊') } catch (e) {
     return { ok: false, note: `工作区不可用：${String(e?.message ?? e).slice(0, 160)}` }
   }
 

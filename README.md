@@ -4,7 +4,7 @@
 
 - npm：`dsh-pixiv-kindred-gallery-linux-compatible`
 - GitHub：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery>
-- 当前版本：**1.12.0**
+- 当前版本：**1.13.0**
 - 目标环境：**headless Linux 上的 DSH 0.3（CLI / web profile）**。运行时代码不含 Windows 专属分支或脚本。
 - 许可：**MIT**（免费使用、修改、再分发；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 
@@ -40,10 +40,10 @@
 ## 安装（推荐：npm）
 
 ```bash
-dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.12.0
+dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.0
 ```
 
-然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里出现「Pixiv 知心画廊」与「刷 Pixiv」，侧栏出现「知心画廊」工作区与入口。
+然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里只有一个「Pixiv 知心画廊」；刷 Pixiv 的登录 / 下载 / 定时等设置已并入画廊设置的一处（在设置页里展开「刷 Pixiv（已并入知心画廊）」），不再有独立的「刷 Pixiv」设置页，也不再创建第二个「刷 Pixiv」工作区。侧栏只有「知心画廊」工作区与入口。
 
 也可以从源码安装（开发/本地修改）：
 
@@ -56,7 +56,7 @@ dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery
 
 ## 快速开始
 
-1. **登录 Pixiv**：设置 → 刷Pixiv / 连接 Pixiv。headless 服务器建议手贴 `refresh_token`；浏览器登录需要本机 Chrome/Chromium 与可用的显示（`PIXIV_LOGIN_HEADLESS=1` 可配合已登录的 CDP 浏览器）。
+1. **登录 Pixiv**：设置 → 知心画廊 → 连接 Pixiv（刷 Pixiv 已并入同一设置页）。headless 服务器建议手贴 `refresh_token`；浏览器登录需要本机 Chrome/Chromium 与可用的显示（`PIXIV_LOGIN_HEADLESS=1` 可配合已登录的 CDP 浏览器）。
 2. **配置看图模型**：设置 → 视觉后端，选择来源与模型，点「测试这个模型能不能看图」。
 3. **读取当前账号偏好**：读取后生成 `preference-report.md` 与个人偏好预设，并把口味报告发到「知心画廊」工作区的固定对话（首次新建，之后复用）。
 4. **跑一轮 / 多轮**：选择自己创建的预设与严格度，开始跑；结束后在卡片里给作品打分。
@@ -93,16 +93,16 @@ dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery
 
 ## ShadowRelay 本地代理（可选）
 
-[ShadowRelay](https://github.com/Gen1us1337/ShadowRelay) v0.2.2 是「单台自建服务器 + 域名/端口白名单」的**本机 HTTP 代理**，默认监听 `http://127.0.0.1:17890`；它不是节点池/订阅，也没有切换节点、查询出口 IP、轮换 IP、刷新订阅或测节点延迟的控制 API。本插件只调用它公开的本地代理端口与 `GET/HEAD /proxy.pac`，**不会启动、停止或修改 ShadowRelay**。
+[ShadowRelay](https://github.com/Gen1us1337/ShadowRelay) v0.2.2 是「单台自建服务器 + 域名/端口白名单」的**本机 HTTP 代理**，默认监听 `http://127.0.0.1:17890`；它不是节点池/订阅，也没有切换节点、查询出口 IP、轮换 IP、刷新订阅或测节点延迟的控制 API。本插件只通过它公开的本机 HTTP 代理端口发请求（Node 端显式走 `proxyUrl`），**不会启动、停止或修改 ShadowRelay**。PAC 是浏览器用的自动配置脚本，headless Linux 没有浏览器，**不需要也不使用 PAC**。
 
 **用法**
 
 1. 先在终端运行 `shadowrelay-client`（headless Linux 用交互菜单；`--ui` 需要桌面，不适用），在菜单里选择开始代理。只有客户端连上你的服务器后，本地 `17890` 才会监听。
-2. 打开「设置 → 刷Pixiv → 网络」：
+2. 打开「设置 → 知心画廊 → 网络代理（ShadowRelay 兼容）」：
    - 代理填 `http://127.0.0.1:17890`（也可直接点 ShadowRelay 助手里的「填入 ShadowRelay 默认地址」）；
    - 把「代理使用方式」设为 **`仅用配置代理（only）`**（要强制走 ShadowRelay 时；失败会明确报错，不会回退直连）；`prefer` 会回退到 env 代理/直连，`auto` 保持旧的直连优先行为；
    - 保持 `vpnAuto=false`；**不要把 `shadowrelay-client` 填进 `vpnPath`**（它启动后停在交互菜单，没有非交互启动参数；插件也不会去拉起它）。
-3. 在 ShadowRelay 助手里点「重新检测」：只有本机 TCP 可连 **且** `/proxy.pac` 返回 200 才显示「本地代理已就绪」；这只代表本地代理端口就绪，不代表上游服务器一定可用。真正跑一轮前的预检/`ensureProxy` 还会验证连通。
+3. 点「检测本地代理端口」：只做本机回环 TCP 连接；可连即显示「本地 HTTP 代理端口已监听」（不代表上游服务器/白名单一定可用）。真正的验证用「测试经代理访问 Pixiv」（显式真实请求，走插件同一代理栈）；跑一轮前的预检/`ensureProxy` 也会验证。403 通常是 ShadowRelay 规则未覆盖该域名/端口，请到 ShadowRelay 自己的客户端规则页添加；502/504 通常是上游/目标问题。
 
 **可选的规则 JSON（只能手动粘贴，不能文件导入）**
 
@@ -110,7 +110,7 @@ dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery
 - 只接受 ShadowRelay 的 `rules.json` / 导出的 `shadowrelay-rules.json`：`{ "schemaVersion": 1, "kind": "shadowrelay-rules", "domains": ["pixiv.net", "pximg.net", "pixiv.org"], "ports": [443, 80], "ipCidrs": [] }`（`schemaVersion` / `kind` / `ipCidrs` 可省略；只做白名单字段校验）。
 - **不要粘贴 `client-bootstrap.json`、`client.json`、`server.json` 或任何含 token / 服务器信息的 JSON**；插件会拒绝未知字段，不会回显或保存 token，也不会写日志。若已把令牌粘到别处，请在 ShadowRelay 服务端按其流程轮换。
 - 规范化后的快照只写到插件自己的 `~/.dsh/pixiv-duty/shadowrelay-rules.json`，**不会**写入 `~/.config/shadowrelay` 或 ShadowRelay 的任何配置目录。它只代表你复制那一刻的规则；插件据此提示 `pixiv.net` / `pximg.net` / `pixiv.org` 与端口 `443` 是否覆盖，**不保证** ShadowRelay 当前生效规则或服务端白名单已允许。
-- 不粘贴规则 JSON 也能正常用 ShadowRelay；插件只是不会提示域名覆盖情况。ShadowRelay v0.2.2 可从客户端「分流规则 → 导出当前规则…」拿到 `shadowrelay-rules.json`，或直接复制 `~/.config/shadowrelay/rules.json`（Linux）。
+- 不粘贴规则 JSON 也能正常用 ShadowRelay（默认规则通常已包含 `pixiv.net` / `pximg.net` / `pixiv.org` 与 443）；插件只是不会提示域名覆盖情况。ShadowRelay v0.2.2 可从客户端「分流规则 → 导出当前规则…」拿到 `shadowrelay-rules.json`，或直接复制 `~/.config/shadowrelay/rules.json`（Linux）。
 
 **边界**：视觉端点默认继续直连，不经 ShadowRelay（除非该域名/端口也在 ShadowRelay 客户端与服务端白名单里自行配置）；本插件不需要、不会读取 ShadowRelay 的 `client.json` / `secret` / 服务端配置。
 
@@ -166,7 +166,7 @@ node --check client.js
 node tools/merge-duty-client.mjs   # 改过 duty/client.js 后重新合并
 ```
 
-当前测试：`selftest.mjs`、`tests/merged.test.mjs`、`tests/routes.test.mjs`、`tests/vision-backend.test.mjs`、`tests/report-delivery.test.mjs`、`tests/linux-only.test.mjs`、`tests/shadowrelay.test.mjs`。另可运行 `node duty/selfcheck.mjs`（153 项）。
+当前测试：`selftest.mjs`、`tests/merged.test.mjs`、`tests/routes.test.mjs`、`tests/vision-backend.test.mjs`、`tests/report-delivery.test.mjs`、`tests/linux-only.test.mjs`、`tests/shadowrelay.test.mjs`。另可运行 `node duty/selfcheck.mjs`（152 项）。
 
 ## 致谢与许可
 
