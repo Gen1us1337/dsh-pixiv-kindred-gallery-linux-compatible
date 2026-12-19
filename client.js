@@ -828,7 +828,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.13.0'
+    const CLIENT_BUILD = '1.13.1'
     /* 壁纸轮「每轮软收藏」的当前值：模块级持有，跑一轮时直接塞进 preset，
        不依赖它和 runOnce 是不是同一个组件作用域。 */
     const PG_WALL_BM = { v: 1500 }
@@ -12071,17 +12071,17 @@ function FeedbackSheet({ onClose, say, theme = '' }) {
   },
   h('div', { 'data-pg-fbpanel': '', 'data-pg-sheet': '' },
     h('div', { 'data-pg-lkhead': '' },
-      h('div', { 'data-pg-lktitle': '' }, '给作者提意见🥵'),
+      h('div', { 'data-pg-lktitle': '' }, '原作者 / 原版社区（非本分支）'),
       h('button', { 'data-pg-btn': '', type: 'button', onClick: onClose }, '关闭')),
     h('div', { 'data-pg-fbbody': '' },
       h('div', { 'data-pg-fbcard': '' },
-        h('div', { 'data-pg-fbcap': '' }, '进群直接说（最快）'),
+        h('div', { 'data-pg-fbcap': '' }, '原作者社区群（非本分支，最快）'),
         h('img', { 'data-pg-fbqr': '', src: BASE + '/qq-group-qr', alt: 'DSH插件交流群二维码' }),
         h('button', {
           'data-pg-btn': '', 'data-pg-fbqq': '', type: 'button', title: '点一下复制群号', onClick: copyQq,
         }, copied ? '已复制 ✓' : ('群号：' + QQ_GROUP))),
       h('div', { 'data-pg-fbcard': '' },
-        h('div', { 'data-pg-fbcap': '' }, '其他能找到我的地方'),
+        h('div', { 'data-pg-fbcap': '' }, '其他能找到原作者的地方'),
         h('a', {
           'data-pg-fblink': '', 'data-fb': 'bili', href: 'https://www.bilibili.com/video/BV19YWn6CEur',
           target: '_blank', rel: 'noreferrer',
@@ -15832,17 +15832,22 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
                   setAskTags(false)
                   await runSelfTest(list)
                 } }, '保存并重测'))))) : null,
-        h('div', { 'data-pg-abhead': '', style: { fontSize: '16px', fontWeight: 800 } }, '关于本插件'),
+        h('div', { 'data-pg-abhead': '', style: { fontSize: '16px', fontWeight: 800 } }, '关于本分支 / 原作者'),
         h('div', { 'data-pg-about': '' },
-          h('div', { 'data-pg-aboutline': '', 'data-blue': '' }, '作者：春灯笼'),
-          h('div', { 'data-pg-aboutline': '', 'data-blue': '' }, '项目地址：', h('a', {
-            href: projectUrl || 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery',
+          h('div', { 'data-pg-aboutline': '', 'data-blue': '' }, '原作者：春灯笼（原版 dsh-pixiv-Kindred-Gallery）'),
+          h('div', { 'data-pg-aboutline': '', 'data-blue': '' }, '原作者仓库（推荐优先使用原版）：', h('a', {
+            href: 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery',
+            target: '_blank', rel: 'noreferrer', 'data-pg-link': '',
+          }, 'github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery')),
+          h('div', { 'data-pg-aboutline': '', 'data-blue': '' }, '本分支：AI 生成的 Linux 兼容版（非原作者官方，可能出现错误；没有特殊兼容需求请用原版）'),
+          h('div', { 'data-pg-aboutline': '', 'data-blue': '' }, '本分支项目地址：', h('a', {
+            href: projectUrl || 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible',
             target: '_blank', rel: 'noreferrer', 'data-pg-link': '', 'data-pg-repolink': '',
-          }, projectUrl || 'github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery')),
+          }, projectUrl || 'github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible')),
           h('div', { 'data-pg-qq': '' },
             h('img', { 'data-pg-qqimg': '', src: `${BASE}/qq-group-qr`, alt: 'DSH插件交流群二维码', title: '扫码进群' }),
             h('div', { 'data-pg-qqinfo': '' },
-              h('div', { 'data-pg-qqname': '' }, 'DSH插件交流群'),
+              h('div', { 'data-pg-qqname': '' }, '原作者社区：DSH插件交流群（非本分支）'),
               h('button', {
                 'data-pg-qqnum': '', type: 'button', title: '点击复制群号',
                 onClick: async () => {
@@ -15859,7 +15864,7 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
             h('span', { 'data-pg-note2': '' }, `版本 ${version}`),
             h('a', {
               'data-pg-starbtn': '',
-              href: projectUrl || 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery',
+              href: projectUrl || 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible',
               target: '_blank', rel: 'noreferrer',
               title: `GitHub Star 数：${stars === null ? '读取中…' : stars}（打开设置页时静默刷新，两分钟缓存）`,
             },
@@ -19183,10 +19188,10 @@ h('div', { 'data-pg-themestack': '' },
           h('div', { 'data-pg-headbreak': '' }),
           h('div', { 'data-pg-headactions': '' },
             h('button', { 'data-pg-btn': '', 'data-hue': 'green', 'data-pg-lookupbtn': '', onClick: () => setLookupOpen(true) }, '🌿 画廊检索'),
-          SHOW_STAR ? h('a', { 'data-pg-tutstar': '', href: 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery', target: '_blank', rel: 'noreferrer', title: '喜欢的话给画廊点个 Star🌟' },
+          SHOW_STAR ? h('a', { 'data-pg-tutstar': '', href: 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible', target: '_blank', rel: 'noreferrer', title: '喜欢的话给本分支点个 Star🌟（也请支持原作者原版）' },
             h('span', { 'data-pg-tutstar-i': '' }, '🌟'), '给画廊点 Star') : null,
           h('button', { 'data-pg-btn': '', 'data-pg-tutbtn': '', title: '第一次用？先看看三种玩法', onClick: () => setTutOpen(true) }, '新手教程❤️'),
-          h('button', { 'data-pg-btn': '', 'data-hue': 'red', 'data-pg-feedbackbtn': '', title: '群号、B 站介绍、提 issue 都在这里', onClick: () => setFbOpen(true) }, '🥵 给作者提意见'),
+          h('button', { 'data-pg-btn': '', 'data-hue': 'red', 'data-pg-feedbackbtn': '', title: '原作者 / 原版社区：群号、B 站介绍、GitHub 与 issue（非本分支）', onClick: () => setFbOpen(true) }, '🥵 原作者 / 原版社区'),
           ),
           )),
         (homeMig && !homeMigHide) ? h('div', { 'data-pg-homemig': '', 'data-done': homeMig.phase === 'done' ? '' : undefined, 'data-err': homeMig.phase === 'error' ? '' : undefined, 'data-fade': homeMigFade ? '' : undefined },

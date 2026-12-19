@@ -1,10 +1,17 @@
-# Pixiv 知心画廊（DSH · headless Linux）
+# Pixiv 知心画廊（DSH · headless Linux 兼容分支）
+
+> **⚠️ 请先看：这是 AI 生成的 Linux 兼容分支，不是原作者发布的插件。**
+>
+> - **原作者 / 推荐优先使用**：[春灯笼 / splanternQAQ 的 dsh-pixiv-Kindred-Gallery](https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery)。原作者的原版**在 Linux 上也能使用，并非 Windows 专用**；只是个别依赖桌面环境、图形界面或特定宿主环境的功能在纯 headless Linux 下不兼容。
+> - **AI 性质**：本仓库是 Linux 兼容分支，Linux 适配、合并与重构大量由 AI（LLM 编程助手）生成或修改；它不是原作者官方项目，不代表原作者，可能存在错误或遗漏。请不要把本分支的问题归到原作者。
+> - **建议**：如果你没有遇到那些 headless Linux 兼容问题，**请直接使用原作者原版并支持原作者**。只有当你确实需要这些 Linux 适配、且愿意接受 AI 生成代码的风险时，再使用本分支。
 
 给 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 用的本地 Pixiv 画廊插件：**跑一轮 → 看图精挑 → 打分 → 收进作品库 → 学你的口味**。刷 Pixiv 的搜索、登录、预览与保存能力（原 `dsh-pixiv-scroll` / `dafayu-pixiv-duty`）已经内嵌在 `duty/`，不需要再单独安装插件。
 
 - npm：`dsh-pixiv-kindred-gallery-linux-compatible`
-- GitHub：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery>
-- 当前版本：**1.13.0**
+- GitHub（本分支）：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible>
+- 原作者仓库（推荐优先）：<https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery>
+- 当前版本：**1.13.1**
 - 目标环境：**headless Linux 上的 DSH 0.3（CLI / web profile）**。运行时代码不含 Windows 专属分支或脚本。
 - 许可：**MIT**（免费使用、修改、再分发；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 
@@ -40,7 +47,7 @@
 ## 安装（推荐：npm）
 
 ```bash
-dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.0
+dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.1
 ```
 
 然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里只有一个「Pixiv 知心画廊」；刷 Pixiv 的登录 / 下载 / 定时等设置已并入画廊设置的一处（在设置页里展开「刷 Pixiv（已并入知心画廊）」），不再有独立的「刷 Pixiv」设置页，也不再创建第二个「刷 Pixiv」工作区。侧栏只有「知心画廊」工作区与入口。
@@ -48,8 +55,8 @@ dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.0
 也可以从源码安装（开发/本地修改）：
 
 ```bash
-git clone https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery.git
-dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery
+git clone https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible.git
+dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery-linux-compatible
 ```
 
 升级：`dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@latest`，然后重启 DSH，并刷新页面以加载新的 `client.js`。
@@ -170,7 +177,9 @@ node tools/merge-duty-client.mjs   # 改过 duty/client.js 后重新合并
 
 ## 致谢与许可
 
-- 基于原 `dsh-pixiv-Kindred-Gallery`（MIT，作者春灯笼）与 `dafayu-pixiv-duty` / `dsh-pixiv-scroll`（MIT）整合，并做了 headless Linux 适配与大量重构。原始版权归原作者所有。
+- **原作**：[`dsh-pixiv-Kindred-Gallery`](https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery)（MIT，作者 **春灯笼 / splanternQAQ**）。**再次推荐：能使用原版时请优先使用原作者的原版**——原版在 Linux 上也能使用，只是个别桌面/图形界面相关功能在纯 headless Linux 下不兼容。
+- 另整合了 [`dafayu-pixiv-duty` / `dsh-pixiv-scroll`](https://github.com/kuroshio4396/dafayu-pixiv-duty)（MIT，原作者 **kuroshio4396** 等）。原始版权与署名归各原作者所有。
+- **本分支的 Linux 适配、整合、重构与维护大量由 AI（LLM 编程助手）生成或修改**，不是原作者官方发布，不代表原作者；请自行评估并承担使用风险。
 - 内嵌的 gifenc 等第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 - 本项目以 [MIT License](LICENSE) 发布：允许免费使用、复制、修改、合并、发布、分发与再许可，只需保留版权与许可声明。
 
