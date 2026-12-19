@@ -10,7 +10,7 @@
  *     Node 端用 `proxyUrl` 显式走该端口即可；状态轮询只做本地 TCP 探活。
  *
  * 因此这里只做三件事，且**绝不启动、停止或修改 ShadowRelay**：
- *   1. 对 proxyUrl 做本机回环 TCP 探活 + 直连 HEAD /proxy.pac；
+ *   1. 对 proxyUrl 做本机回环 TCP 探活（headless 不依赖浏览器 PAC）；
  *   2. 校验用户手动粘贴的规则 JSON（只接受 ShadowRelay 规则文件的 5 个白名单字段）；
  *   3. 把规范化后的规则快照保存在插件自己的目录（不写 ShadowRelay 的配置目录）。
  */
