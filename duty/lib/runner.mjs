@@ -27,6 +27,7 @@ import { diffLibrary, saveSnapshot, snapshotSummary, rollbackLibrary } from './s
 import { popup } from './alert.mjs'
 import { runRetention } from './retention.mjs'
 import { previewUrlFor } from './preview.mjs'
+import { isShadowRelayClientPath } from './shadowrelay.mjs'
 
 const ROUND_TIMEOUT_MS = 25 * 60 * 1000
 
@@ -212,14 +213,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
  */
 export async function ensureProxy(cfg, { log = () => {}, probeMs = 1500 } = {}) {
   const raw = String(cfg?.proxyUrl || '').trim()
-  if (!raw) return { ok: true, note: '没配代理（直连）' }
+  const mode = ['auto', 'prefer', 'only'].includes(cfg?.proxyMode) ? cfg.proxyMode : 'auto'
+  if (!raw) {
+    if (mode === 'only') return { ok: false, error: '代理使用方式是「仅用配置代理（only）」，但没有填 proxyUrl（设置 → 网络）' }
+    return { ok: true, note: '没配代理（直连）' }
+  }
   const target = parseProxy(raw)
   if (!target) return { ok: false, error: `proxyUrl 写法不对：${raw}（要形如 http://127.0.0.1:7890）` }
   if (await proxyProbe(target, probeMs)) return { ok: true, note: `代理 ${target.host}:${target.port} 已就绪` }
 
   const exe = String(cfg?.vpnPath || '').trim()
+  /* ShadowRelay 客户端是交互式终端菜单，没有非交互启动参数；不能 spawn 它（spawn 后会卡在菜单，永远不监听）。 */
+  if (cfg?.vpnAuto && exe && isShadowRelayClientPath(exe)) {
+    return { ok: false, error: 'ShadowRelay 没有非交互启动方式：请在终端手动运行 shadowrelay-client 并选择「开始代理」（本插件不会启动、停止或修改 ShadowRelay）' }
+  }
   if (!cfg?.vpnAuto || !exe) {
     const why = !exe ? '没填代理软件路径（设置 → 网络 → 自动开代理）' : '自动拉起已关'
+    if (mode === 'only') return { ok: false, error: `代理使用方式是「仅用配置代理（only）」，但 ${target.host}:${target.port} 不通（${why}）。请先在终端启动 ShadowRelay 并选择开始代理。` }
     log(`代理 ${target.host}:${target.port} 不通，${why} —— 照常开跑，pixiv 请求大概率会失败`)
     return { ok: true, note: `代理不通（${why}）` }
   }

@@ -6,6 +6,7 @@
 - `~/.dsh/pixiv-duty/` ——刷 Pixiv 的登录凭据（refresh token/web cookie）、配置、下载与缓存。
 - `~/.dsh/profiles/headless/` 与 `~/.dsh/sessions/` ——报告会话使用的 headless profile 与会话；只写入当前 `DSH_HOME`。
 - 你主动指定的下载目录、输出目录与临时目录。
+- 用户手动粘贴的 ShadowRelay 规则快照（可选）：只把规范化后的 `{schemaVersion, savedAt, domains, ports, ipCidrs}` 写到插件自己的 `~/.dsh/pixiv-duty/shadowrelay-rules.json`（0600）。不会写 ShadowRelay 的 `~/.config/shadowrelay` / `%APPDATA%\\ShadowRelay`，不读取其 `client.json` / `secrets`。
 
 插件读取你配置的 DSH provider / `cordis.patch.yml` 与 `.credentials.yaml` 来获得模型端点与密钥（仅在本机使用）。
 
@@ -15,6 +16,8 @@
 - 不读取浏览器密码库、系统凭据或无关文件。
 - 不会把 API 密钥、cookie 或偏好数据发到所配置的模型端点 / Pixiv 以外的地方（GitHub 更新是用户手动触发的操作）。
 - release 包内不含任何个人账号数据、`gallery.json`、`.npmrc`、日志或个性化预设。
+- ShadowRelay 助手只探活 `proxyUrl` 的**本机回环 HTTP** 端口与 `/proxy.pac`，不访问任意主机，不访问 Pixiv，也不调用不存在的 ShadowRelay 控制 API。
+- 规则 JSON 采用顶层白名单，拒绝 `client-bootstrap.json` / `client.json` 等含 token 或服务器信息的文件；拒绝时不回显原 JSON、不写盘、不写日志。若 token 已暴露，请在 ShadowRelay 服务端轮换。
 
 ## 报告安全问题
 

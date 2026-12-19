@@ -43,6 +43,7 @@ import {
 import { bridgePaths, dropToInbox, ensureBridge, exportDataset, ingestOutputs, trainStatus } from './lib/trainer.mjs'
 import { TAG_ALIAS } from './lib/tagalias.mjs'
 import { depsSnapshot, chromeExe, pixivScrollDir, playwrightCoreDir, loginPlaywrightStatus, installPlaywrightCore } from './lib/deps.mjs'
+import { isShadowRelayClientPath } from './duty/lib/shadowrelay.mjs'
 
 /**
  * 1.9.0 起「刷 Pixiv」（原 dsh-pixiv-scroll / dafayu-pixiv-duty）已经内嵌进画廊的 duty/ 目录：
@@ -99,7 +100,7 @@ const MAX_BODY = 1024 * 1024
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const WORK_CONCURRENCY = Math.max(1, Number(process.env.PIXIV_GALLERY_WORK_CONCURRENCY) || 3)
 
-const GALLERY_VERSION = '1.11.1'
+const GALLERY_VERSION = '1.12.0'
 const GALLERY_REPO = 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery'
 /* 本次 DSH 启动的身份：前端拿它判断「检索对话要不要清」（换进程＝算一次新的 DSH） */
 const BOOT_ID = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -1307,6 +1308,14 @@ const probeNetwork = async () => {
     if (!conf.required) return { ok: false, started: false, error: '刷Pixiv 里没有配置代理地址（proxyUrl），现在是直连', vpn: { ...conf, portOpen: false } }
     if (!conf.exe) return { ok: false, started: false, error: '刷Pixiv 里没填代理软件路径：设置 → 网络 → 代理软件路径', vpn: { ...conf, portOpen: false } }
     if (!conf.exeExists) return { ok: false, started: false, error: '代理软件路径指向的文件不存在：' + conf.exe, vpn: { ...conf, portOpen: false } }
+    /* ShadowRelay 客户端是交互式终端菜单，没有非交互的「启动代理」参数；绝不能把它当普通 VPN 拉起。 */
+    if (isShadowRelayClientPath(conf.exe)) {
+      return {
+        ok: false, started: false,
+        error: 'ShadowRelay 客户端没有非交互启动方式：请在终端手动运行 shadowrelay-client 并选择「开始代理」（本插件不会启动、停止或修改 ShadowRelay）',
+        vpn: { ...conf, portOpen: false },
+      }
+    }
     log('预检：代理端口没开，自动启动代理软件 ' + conf.exe)
     try {
       // detached：代理软件是我们拉起来的，但它该继续活着，不跟着这一轮结束
@@ -9661,8 +9670,11 @@ export function apply(ctx) {
     log('内置刷 Pixiv 挂载异常：' + String(e?.stack || e?.message || e).slice(0, 500))
   }
 
-  /* 所有 pixiv / 更新请求统一读取刷Pixiv 的代理配置；直连与环境/系统代理仍作回退 */
-  setProxyProvider(() => readJson(join(pixiv, 'config.json'), {})?.proxyUrl || '')
+  /* 所有 pixiv / 更新请求统一读取刷Pixiv 的代理配置与使用方式（auto / prefer / only） */
+  setProxyProvider(() => {
+    const c = readJson(join(pixiv, 'config.json'), {}) || {}
+    return { url: c.proxyUrl || '', mode: c.proxyMode || 'auto' }
+  })
   /* 图片直连兜底真被用上时写一行日志（net.mjs 内部 5 分钟节流） */
   try { setDirectImageLogger((m) => log(String(m))) } catch { /* ignore */ }
   /* 激活时按配置同步开关（默认开） */

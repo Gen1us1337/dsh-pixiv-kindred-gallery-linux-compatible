@@ -32,6 +32,7 @@ import { auditLibrary, repairLibrary, moveLibrary, libPaths, ALLWORK, treeSize }
 import { diffLibrary, readSnapshot, rollbackLibrary } from './snapshot.mjs'
 import { listPicksHistory } from './retention.mjs'
 import { previewState, previewUrlFor } from './preview.mjs'
+import { shadowrelayStatus, saveShadowRelayRules, clearShadowRelayRules } from './shadowrelay.mjs'
 
 /** headless Linux：有 xdg-open 就交给它，没有就静默失败（不回抛异常）。 */
 function openInBrowser(url) {
@@ -626,6 +627,25 @@ export function createApi({ home, toolset, log = () => {}, ctx }) {
         const probe = probeDir(resolveSaveRoot(cfg, home))
         steps.push({ name: '保存目录', ok: probe.ok, detail: probe.ok ? resolveSaveRoot(cfg, home) : String(probe.error) })
         return { status: 200, body: { ok: steps.every((s) => s.ok), steps } }
+      },
+    },
+    /** ShadowRelay 本地代理助手：只探活本机回环 HTTP 代理与 /proxy.pac，不调用 ShadowRelay 不存在的控制 API。 */
+    '/proxy/shadowrelay/status': {
+      methods: ['GET'],
+      handler: async () => ({ status: 200, body: await shadowrelayStatus({ home, proxyUrl: cfgNow().proxyUrl }) }),
+    },
+    /** 粘贴 ShadowRelay 规则 JSON（rules.json / shadowrelay-rules.json）：只校验并保存插件自己的快照；不写 ShadowRelay。 */
+    '/proxy/shadowrelay/rules': {
+      methods: ['POST'],
+      handler: async (_q, body) => {
+        if (body?.clear === true) {
+          const r = clearShadowRelayRules(home)
+          if (!r.ok) return { status: 500, body: r }
+          return { status: 200, body: { ...(await shadowrelayStatus({ home, proxyUrl: cfgNow().proxyUrl })), cleared: true } }
+        }
+        const r = saveShadowRelayRules(home, String(body?.text ?? ''))
+        if (!r.ok) return { status: 400, body: r }
+        return { status: 200, body: { ...(await shadowrelayStatus({ home, proxyUrl: cfgNow().proxyUrl })), saved: true, save: r } }
       },
     },
   }

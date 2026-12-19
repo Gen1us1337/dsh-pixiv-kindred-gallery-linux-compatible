@@ -77,7 +77,7 @@ console.log('[1] 路由注册与状态')
   ok(fetchRoutes.has('/api/pixiv-gallery/vision/test'), '/vision/test 已注册')
   ok(!fetchRoutes.has('/api/pixiv-gallery/vision/hub/install'), '/vision/hub/install 已移除（不再依赖 dsh-providers-hub）')
   const st = await call('/status')
-  ok(st.status === 200 && st.data?.version === '1.11.1', '/status 版本 = 1.11.1')
+  ok(st.status === 200 && st.data?.version === '1.12.0', '/status 版本 = 1.12.0')
   ok(st.data?.pixivDep?.pluginInstalled === true, '/status 的 pixivDep.pluginInstalled = true（内嵌）')
 }
 
