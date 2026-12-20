@@ -184,6 +184,14 @@ try {
   ok(!/await fetch\(TOKEN_URL/.test(loginSrc), '登录不再裸 fetch 绕过代理')
   ok(/launchPersistentContext\([\s\S]*?\bproxy,/.test(loginSrc), 'Playwright 浏览器登录配置 proxy')
   ok(/chromium\.launch\(\{ channel, headless: true, proxy \}\)/.test(loginSrc), '浏览器内换 token 的兜底也带 proxy')
+
+  console.log('[9] 手贴 refresh_token 的登录态判定（不能被网页游客态误判）')
+  const idxSrc = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
+  ok(/if \(!loginOk && String\(cred\?\.refreshToken/.test(idxSrc), '无网页 cookie 时，refresh_token 视为已登录')
+  ok(idxSrc.includes("loginVia = 'refresh_token'"), '预检返回 loginVia=refresh_token')
+  ok(!idxSrc.includes('请先在刷Pixiv 插件里重新登录账号'), '登录失败提示不再指向不存在的独立刷Pixiv插件')
+  const clientSrc = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  ok(!clientSrc.includes('在刷Pixiv 插件里重新登录 pixiv 账号'), '前端“账号未登录”弹窗不再要求去刷Pixiv插件登录')
 } finally {
   try { rmSync(tmpHome, { recursive: true, force: true }) } catch { /* ignore */ }
 }

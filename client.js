@@ -828,7 +828,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.13.3'
+    const CLIENT_BUILD = '1.13.4'
     /* 壁纸轮「每轮软收藏」的当前值：模块级持有，跑一轮时直接塞进 preset，
        不依赖它和 runOnce 是不是同一个组件作用域。 */
     const PG_WALL_BM = { v: 1500 }
@@ -19920,14 +19920,14 @@ h('div', { 'data-pg-themestack': '' },
                 const d = a.dep || {}
                 L.push('1.9.0 起画廊已内置刷 Pixiv（取图 / 登录 / 预览 / 保存）；如果这里仍报缺组件，通常是内置 duty/ 没加载成功。')
                 L.push('数据目录：' + (d.home || '（未知）'))
-                L.push('请重启 DSH；仍不行就看 gallery.log 里「内置刷 Pixiv 启动失败」那行，或到「设置 → 刷Pixiv」点一次「测一下」。')
+                L.push('请重启 DSH；仍不行就看 gallery.log 里「内置刷 Pixiv 启动失败」那行，或到「设置 → 知心画廊 → 展开刷 Pixiv」点一次「测一下」。')
                 return L
               }
               if (a.kind === 'block') {
                 if (a.reachable !== false && a.loginOk === false) {
-                  L.push('pixiv 已经能打开，但 `/ajax/user/self` 返回的账号信息为空：当前多半是游客，或登录 cookie 已过期。')
+                  L.push('pixiv 已经能打开，但账号登录态检测没有通过：没有可用的 refresh_token，或网页登录 cookie 已失效。')
                   if (a.loginError) L.push('检测详情：' + a.loginError)
-                  L.push('处理办法：在刷Pixiv 插件里重新登录 pixiv 账号，确认头像 / 用户名正常，再回来点跑一轮。')
+                  L.push('处理办法：在「设置 → 知心画廊 → 连接 Pixiv」里重新登录（手贴 refresh_token 也可以；只有作者主页/收藏夹等网页功能才需要额外用浏览器登录取得网页 cookie）。')
                   return L
                 }
                 const v = a.vpn || null
@@ -19944,7 +19944,7 @@ h('div', { 'data-pg-themestack': '' },
                 }
                 if (vpnOff) {
                   L.push(`VPN 没开：刷Pixiv 配置的代理 ${v.host}:${v.port} 没在监听。`
-                    + (v.autoStart && v.exeExists ? '点下面的「启动 VPN 并重试」，起来后会自动复检并开跑。' : '到刷Pixiv 设置 → 网络 里填好代理软件路径、打开自动拉起，或手动启动它。'))
+                    + (v.autoStart && v.exeExists ? '点下面的「启动 VPN 并重试」，起来后会自动复检并开跑。' : '到知心画廊设置 → 网络代理 里填好代理软件路径、打开自动拉起，或手动启动它。'))
                 } else if (v && v.portOpen) {
                   L.push(`代理端口 ${v.host}:${v.port} 在监听，但 pixiv 没响应：查一下节点是不是掉了、或浏览器里要过验证页。`)
                 }

@@ -101,7 +101,7 @@ const MAX_BODY = 1024 * 1024
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const WORK_CONCURRENCY = Math.max(1, Number(process.env.PIXIV_GALLERY_WORK_CONCURRENCY) || 3)
 
-const GALLERY_VERSION = '1.13.3'
+const GALLERY_VERSION = '1.13.4'
 const GALLERY_REPO = 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible'
 /* 本次 DSH 启动的身份：前端拿它判断「检索对话要不要清」（换进程＝算一次新的 DSH） */
 const BOOT_ID = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -6811,23 +6811,46 @@ function maybeQueueQuickDownload(id, score) {
         if (!reachable) {
           try { net = await probeNetwork() } catch { net = null }
         }
-        // 光能打开 pixiv 搜索不够：还要确认账号登录态。未登录时 /ajax/user/self 的
-        // userData 为 null（不是报错），正好可以无副作用地区分「游客」和「已登录」。
+        // 光能打开 pixiv 搜索不够：还要确认账号登录态。网页 /ajax/user/self 依赖
+        // browser 登录导出的 PHPSESSID/device_token；而「手贴 refresh_token」登录只保存
+        // App API token（没有网页 cookie），不能用网页接口是否返回 userData 来判它未登录。
         let loginOk = false
         let user = null
         let loginError = ''
+        let loginVia = ''
         if (reachable) {
-          try {
-            const me = await proxiedJson('https://www.pixiv.net/ajax/user/self?lang=zh', { headers: pixivHeaders('https://www.pixiv.net/'), timeout: 12000 })
-            const u = me && me.userData
-            if (u && u.id) {
-              loginOk = true
-              user = { id: String(u.id), name: String(u.name || u.pixivId || '') }
-            } else {
-              loginError = 'pixiv 返回的账号信息为空（当前是游客或登录已失效）'
+          const cred = readJson(join(pixiv, 'credential.json'), {}) || {}
+          const hasWebCookie = Boolean(cred?.webCookie?.PHPSESSID || cred?.webCookie?.device_token)
+          if (hasWebCookie) {
+            try {
+              const me = await proxiedJson('https://www.pixiv.net/ajax/user/self?lang=zh', { headers: pixivHeaders('https://www.pixiv.net/'), timeout: 12000 })
+              const u = me && me.userData
+              if (u && u.id) {
+                loginOk = true
+                loginVia = 'web_cookie'
+                user = { id: String(u.id), name: String(u.name || u.pixivId || '') }
+              } else {
+                loginError = 'pixiv 网页账号信息为空（当前是游客，或网页登录 cookie 已过期）'
+              }
+            } catch (e) {
+              loginError = String(e?.message ?? e).slice(0, 160)
             }
-          } catch (e) {
-            loginError = String(e?.message ?? e).slice(0, 160)
+          }
+          /* 手贴 refresh_token 是正式登录方式：主流程的 App API（搜索/详情/保存/小说）都靠它。
+             没有网页 cookie 不代表未登录；有 refresh_token 就视为已登录，真实有效性由跑一轮时验证。 */
+          if (!loginOk && String(cred?.refreshToken || '').trim()) {
+            loginOk = true
+            loginVia = 'refresh_token'
+            user = {
+              id: String(cred.userId || cred.pixivId || 'refresh-token'),
+              name: String(cred.pixivId || cred.userId || 'Pixiv 账号'),
+            }
+            loginError = ''
+          }
+          if (!loginOk && !loginError) {
+            loginError = hasWebCookie
+              ? '网页登录 cookie 已失效，且没有可用的 refresh_token'
+              : '没有可用的 refresh_token，也没有网页登录 cookie'
           }
         }
         let hint = reason
@@ -6848,7 +6871,7 @@ function maybeQueueQuickDownload(id, score) {
         }
         if (!reachable) hint += routeLine
         if (reachable && !loginOk) {
-          hint = 'pixiv 已连通，但账号未登录或登录已失效：请先在刷Pixiv 插件里重新登录账号'
+          hint = 'pixiv 已连通，但账号未登录或登录已失效：请先在设置 → 知心画廊 → 连接 Pixiv 里重新登录账号'
         }
         /* 显示这一轮真正走通的路由：代理地址或空（直连）。
            旧写法读 detectProxy() 返回的字符串再取 .type，永远是空——预检一直谎报「直连」。 */
@@ -6856,7 +6879,7 @@ function maybeQueueQuickDownload(id, score) {
         try { proxy = currentRoute() || detectProxy() || '' } catch { /* ignore */ }
         const passed = reachable && loginOk
         return ok({
-          ok: passed, reachable, loginOk, user, loginError,
+          ok: passed, reachable, loginOk, loginVia, user, loginError,
           ms: Date.now() - t0, proxy,
           routes,
           reason: passed ? '' : hint,
