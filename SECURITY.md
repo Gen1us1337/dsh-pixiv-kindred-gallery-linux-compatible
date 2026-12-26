@@ -3,6 +3,7 @@
 ## 插件会读写什么
 
 - `~/.dsh/dsh-pixiv-Kindred-Gallery/`（可用 `DSH_HOME` 覆盖）——画廊配置、预设、评分、口味画像、缩略图与下载目录。
+- `gallery.json` 里的 `privateFavoriteTags` 是旧喜爱标签的本地隔离名单；这些标签不会写进导出的偏好预设（`另存为当前预设`）。
 - `~/.dsh/pixiv-duty/` ——刷 Pixiv 的登录凭据（refresh token/web cookie）、配置、下载与缓存。
 - `~/.dsh/profiles/headless/` 与 `~/.dsh/sessions/` ——报告会话使用的 headless profile 与会话；只写入当前 `DSH_HOME`。
 - 你主动指定的下载目录、输出目录与临时目录。
@@ -21,7 +22,9 @@
 
 ## 报告安全问题
 
-请不要在公开 issue 中粘贴 API 密钥、cookie、`refresh_token`、`gallery.json` 或其它个人数据。优先通过 GitHub 仓库的私信/安全渠道联系维护者；提供最小复现时请使用脱敏后的日志（把 key、cookie、用户名、路径都替换成占位符）。
+本分支的唯一反馈入口：[GitHub Issues](https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible/issues)。请不要在公开 issue 中粘贴 API 密钥、cookie、`refresh_token`、`gallery.json`、个人喜爱标签 / XP 或其它个人数据；提供最小复现时请使用脱敏后的日志（把 key、cookie、用户名、路径都替换成占位符）。
+
+本分支是**未经原作者许可的二改插件，不是原插件的附属 / 官方分支**；AI 生成与修改的代码可靠程度和稳定程度无法保证，请三思后使用。若原作者或权利人认为本仓库 / 发布包侵权，请邮件联系 **514276803@qq.com**。
 
 ## 已知限制
 

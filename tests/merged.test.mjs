@@ -18,7 +18,7 @@ console.log('[1] 通用内置预设与个性化字段')
   const { allPresets, PRESET_DEFAULT, normalizePreset } = await import('../lib/presets.mjs')
   const list = allPresets({ config: {} })
   const names = list.filter((p) => p.builtin).map((p) => p.name)
-  ok(!names.includes('涩涩') && !names.includes('涩涩·平稳航班🛫') && !names.includes('涩涩·man！🚁') && !names.some((n) => n.includes('小萝莉')), '个性化内置预设已移除')
+  ok(names.length === 4 && names.every((n) => ['探索模式', '溺爱模式', '壁纸精挑·横屏', '壁纸精挑·竖屏'].includes(n)), '内置预设只剩通用模板，不含个性化预设')
   ok(names.length >= 1 && names.includes('探索模式') && names.includes('壁纸精挑·横屏'), '通用模板内置预设仍在')
   ok(PRESET_DEFAULT.contentNote === '' && normalizePreset({ name: 'x' }).contentNote === '', 'contentNote 默认空，缺省不丢字段')
   const longNote = normalizePreset({ name: 'n', contentNote: 'x'.repeat(900) }).contentNote
@@ -133,6 +133,21 @@ console.log('[5] 整合标记')
   ok(idx.includes("'/vision/providers'") && idx.includes("'/vision/preset'") && idx.includes("'/vision/test'"), '宿主有来源 / 预设 / 测试路由')
   ok(cli.includes('我想看到的内容（看图判断，写画面/场景）'), '预设编辑区有 contentNote 文本框')
   ok(cli.includes('data-pg-contenttaste') && cli.includes('你喜欢看什么（内容与情节）'), '画像区有内容与情节展示')
+}
+
+console.log('[6] 反馈入口 / 二改声明 / 私密标签隔离')
+{
+  const idx = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
+  const cli = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  ok(cli.includes("const PG_ISSUES_URL = 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible/issues'"), '客户端反馈链接指向本分支 Issues')
+  ok(!cli.includes('qq-group-qr') && !cli.includes('1135741595') && !cli.includes('QQ_GROUP') && !cli.includes('BV19YWn6CEur') && !cli.includes('splanternQAQ/dsh-pixiv-Kindred-Gallery/issues'), '客户端已删除原作者 QQ群 / B站视频 / 原版 issue 反馈入口')
+  ok(!idx.includes("'/qq-group-qr'"), '宿主已移除 QQ 群二维码路由')
+  ok(!existsSync(new URL('../assets/qq-group.png', import.meta.url)), 'QQ 群二维码图片已从包内删除')
+  ok(cli.includes('privateFavoriteTags') && cli.includes('已排除') && cli.includes('cleanList'), '导出偏好预设会过滤隔离的旧喜爱标签')
+  ok(pkg.bugs?.url === 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible/issues', 'package.json bugs 指向本分支 Issues')
+  ok(readme.includes('未经原作者许可') && readme.includes('不是原插件的附属') && readme.includes('可靠程度和稳定程度无法保证') && readme.includes('514276803@qq.com'), 'README 明确未经许可二改 / 不保证稳定 / 侵权邮箱')
 }
 
 console.log(bad ? `\n有 ${bad} 项失败` : '\n全部通过')

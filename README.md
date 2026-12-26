@@ -1,9 +1,10 @@
 # Pixiv 知心画廊（DSH · headless Linux 兼容分支）
 
-> **⚠️ 请先看：这是 AI 生成的 Linux 兼容分支，不是原作者发布的插件。**
+> **⚠️ 请先看：这是 AI 生成的、未经原作者许可的二改插件；不是原作者发布，也不是原插件的附属 / 官方分支。**
 >
 > - **原作者 / 推荐优先使用**：[春灯笼 / splanternQAQ 的 dsh-pixiv-Kindred-Gallery](https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery)。原作者的原版**在 Linux 上也能使用，并非 Windows 专用**；只是个别依赖桌面环境、图形界面或特定宿主环境的功能在纯 headless Linux 下不兼容。
-> - **AI 性质**：本仓库是 Linux 兼容分支，Linux 适配、合并与重构大量由 AI（LLM 编程助手）生成或修改；它不是原作者官方项目，不代表原作者，可能存在错误或遗漏。请不要把本分支的问题归到原作者。
+> - **未经许可的二改 / AI 性质**：本项目**没有获得原作者的许可、认可或背书**，不是原插件的附属分支或官方分支；Linux 适配、合并与重构大量由 AI（LLM 编程助手）生成或修改。**代码的可靠程度和稳定程度无法保证，可能出错、损坏数据或无法运行，请三思后下载 / 使用**；不代表原作者，请不要把本分支的问题归到原作者。
+> - **侵权联系**：若原作者或权利人认为本仓库、代码或发布包侵犯了您的权益，请邮件联系 **514276803@qq.com**。
 > - **建议**：如果你没有遇到那些 headless Linux 兼容问题，**请直接使用原作者原版并支持原作者**。只有当你确实需要这些 Linux 适配、且愿意接受 AI 生成代码的风险时，再使用本分支。
 
 给 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 用的本地 Pixiv 画廊插件：**跑一轮 → 看图精挑 → 打分 → 收进作品库 → 学你的口味**。刷 Pixiv 的搜索、登录、预览与保存能力（原 `dsh-pixiv-scroll` / `dafayu-pixiv-duty`）已经内嵌在 `duty/`，不需要再单独安装插件。
@@ -11,7 +12,7 @@
 - npm：`dsh-pixiv-kindred-gallery-linux-compatible`
 - GitHub（本分支）：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible>
 - 原作者仓库（推荐优先）：<https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery>
-- 当前版本：**1.13.4**
+- 当前版本：**1.13.5**
 - 目标环境：**headless Linux 上的 DSH 0.3（CLI / web profile）**。运行时代码不含 Windows 专属分支或脚本。
 - 许可：**MIT**（免费使用、修改、再分发；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 
@@ -47,7 +48,7 @@
 ## 安装（推荐：npm）
 
 ```bash
-dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.4
+dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.5
 ```
 
 然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里只有一个「Pixiv 知心画廊」；刷 Pixiv 的登录 / 下载 / 定时等设置已并入画廊设置的一处（在设置页里展开「刷 Pixiv（已并入知心画廊）」），不再有独立的「刷 Pixiv」设置页，也不再创建第二个「刷 Pixiv」工作区。侧栏只有「知心画廊」工作区与入口。
@@ -180,11 +181,60 @@ node tools/merge-duty-client.mjs   # 改过 duty/client.js 后重新合并
 
 当前测试：`selftest.mjs`、`tests/merged.test.mjs`、`tests/routes.test.mjs`、`tests/vision-backend.test.mjs`、`tests/report-delivery.test.mjs`、`tests/linux-only.test.mjs`、`tests/shadowrelay.test.mjs`。另可运行 `node duty/selfcheck.mjs`（152 项）。
 
+## 反馈与问题（本分支）
+
+- **唯一反馈入口**：[GitHub Issues](https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible/issues)。npm 包的 `bugs` 字段也指向这里。
+- 反馈请写清楚：哪一步、看到什么、期望什么；有截图更好。**不要**粘贴 API key、cookie、refresh_token、`gallery.json`、个人喜爱标签 / XP 或其他个人数据。
+- 本分支**不提供**原作者的 QQ 群、QQ 群二维码、B 站视频 / 社区或原版 issue 作为反馈渠道；这些旧的反馈消息已从设置、帮助和新手教程中删除。原作者原版的问题请去原版仓库。
+- 若原作者或权利人认为本仓库、代码或发布包侵犯了权益，请邮件联系 **514276803@qq.com**。
+
+## 私密标签与预设导出
+
+- 本机 `gallery.json` 的 `config.privateFavoriteTags` 是旧喜爱标签的隔离名单；这些标签只在本机参与使用，**不会写进「另存为当前预设」导出的偏好 JSON**。
+- 导出时会排除：`favoriteTags` 中命中的旧标签、`tagStats` 中对应标签、口味画像里对应的标签条目 / 含旧标签的文本；跑轮预设导出的内容也会防御性删除 `favoriteTags` / `privateFavoriteTags` / `tagStats` 字段。
+- 从旧迁移归档导入的旧预设只保存在你自己的本机 `gallery.json`；npm 包与 GitHub 源码**不包含**个人 `gallery.json`、旧预设或旧喜爱标签清单。
+- 注意：跑轮预设的「导出」仍会包含该预设自己的 `mustTags` / `anyTags` / `contentNote` 等内容；隔离名单只排除“旧喜爱标签”这个额外字段，不会自动删改预设本身。分享跑轮预设前请自行审阅。
+- 如要分享其它截图 / 日志 / 预设，请同样先脱敏；本机备份文件（如果保留）不要上传。
+
+## 更新日志
+
+### 1.13.5
+
+- **反馈 / 帮助**：反馈入口只保留本分支 GitHub Issues（npm 包的 `bugs` 链接指向这里）；删除原作者的 QQ 群、QQ 群二维码图片与路由、B 站视频 / 原版 issue 反馈入口；设置页「关于」、首页反馈按钮、新手教程同步更新。
+- **隐私隔离**：新增 `privateFavoriteTags`；旧喜爱标签不进入偏好预设导出（`favoriteTags` / `tagStats` / 口味画像过滤）；清理公共代码 / 帮助中的用户个性化 XP 示例；测试不再包含个性化预设名称。
+- **性质声明**：本插件是**未经原作者许可的二改插件，不是原插件的附属 / 官方分支**，未获得原作者认可或背书；AI 生成与修改的代码**可靠程度和稳定程度无法保证**，可能出错或损坏数据，**请三思后下载 / 使用**。若有侵权，请邮件联系 **514276803@qq.com**。
+- 说明：`1.13.4` 的 refresh_token 登录态修复、`1.13.3` 的登录走代理 / only 图片兜底禁用均已包含在本版。
+
+### 1.13.4
+
+- `/preflight` 登录态：只有存在网页 cookie 时才查 `/ajax/user/self`；没有网页 cookie 但有 refresh_token 时视为已登录（`loginVia=refresh_token`），修复「已登录却提示账号未登录」。
+- 前端「账号未登录」提示改到「设置 → 知心画廊 → 连接 Pixiv」。
+
+### 1.13.3
+
+- 登录换 token 改走统一 `lib/net.mjs` 代理（`proxyUrl` / `proxyMode`）；Playwright 浏览器登录显式带 `proxy`。
+- `only` 模式禁用「图片直连兜底」，防止图片绕过代理。
+
+### 1.13.2
+
+- 修复「测试经代理访问 Pixiv」把「Pixiv 可连通但未登录」误报为 `HTTP 200`。
+- 清理 npm 的 author / repository 元数据。
+
+### 1.13.1
+
+- GitHub 仓库改名为 `dsh-pixiv-kindred-gallery-linux-compatible`；README / 前端加入原作者、AI 性质、未经许可二改与推荐优先使用原版的声明。
+
+### 1.13.0
+
+- 把内嵌刷 Pixiv 的设置面板并入知心画廊设置，移除独立设置页与第二个「刷Pixiv」工作区；代理 / ShadowRelay 设置移到画廊侧。
+- 去掉 PAC 依赖：状态只做 TCP 探活；真实连通由「测试经代理访问 Pixiv」或预检验证。
+
 ## 致谢与许可
 
 - **原作**：[`dsh-pixiv-Kindred-Gallery`](https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery)（MIT，作者 **春灯笼 / splanternQAQ**）。**再次推荐：能使用原版时请优先使用原作者的原版**——原版在 Linux 上也能使用，只是个别桌面/图形界面相关功能在纯 headless Linux 下不兼容。
 - 另整合了 [`dafayu-pixiv-duty` / `dsh-pixiv-scroll`](https://github.com/kuroshio4396/dafayu-pixiv-duty)（MIT，原作者 **kuroshio4396** 等）。原始版权与署名归各原作者所有。
-- **本分支的 Linux 适配、整合、重构与维护大量由 AI（LLM 编程助手）生成或修改**，不是原作者官方发布，不代表原作者；请自行评估并承担使用风险。
+- **本分支是未经原作者许可的二改插件，不是原插件的附属分支或官方分支，也未获得原作者的认可或背书**；Linux 适配、整合、重构与维护大量由 AI（LLM 编程助手）生成或修改，**可靠程度与稳定程度无法保证**，请三思后下载 / 使用并自行承担风险。
+- 若原作者或权利人认为本仓库、代码或发布包侵权，请邮件联系 **514276803@qq.com**。
 - 内嵌的 gifenc 等第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 - 本项目以 [MIT License](LICENSE) 发布：允许免费使用、复制、修改、合并、发布、分发与再许可，只需保留版权与许可声明。
 

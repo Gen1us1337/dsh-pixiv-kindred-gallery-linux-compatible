@@ -101,7 +101,7 @@ const MAX_BODY = 1024 * 1024
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const WORK_CONCURRENCY = Math.max(1, Number(process.env.PIXIV_GALLERY_WORK_CONCURRENCY) || 3)
 
-const GALLERY_VERSION = '1.13.4'
+const GALLERY_VERSION = '1.13.5'
 const GALLERY_REPO = 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible'
 /* 本次 DSH 启动的身份：前端拿它判断「检索对话要不要清」（换进程＝算一次新的 DSH） */
 const BOOT_ID = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -4351,6 +4351,12 @@ function maybeQueueQuickDownload(id, score) {
           state.config.favoriteTags = next
           pruneAutoFav(state, next)
         }
+        /* 旧喜爱标签隔离：这些标签仍在本地用于筛选，但“另存为当前预设”导出时会剔除，
+           不写进可上传/分享的偏好 JSON。 */
+        if (Array.isArray(body.privateFavoriteTags)) {
+          state.config.privateFavoriteTags = [...new Set(body.privateFavoriteTags
+            .map((x) => safeName(x, 40)).filter(Boolean))].slice(0, 80)
+        }
         if (body.keyboard && typeof body.keyboard === 'object') {
           const allowed = ['moveUp', 'moveDown', 'moveLeft', 'moveRight', 'prevWork', 'nextWork', 'author', 'markAi']
           const cur = (state.config.keyboard && typeof state.config.keyboard === 'object') ? { ...state.config.keyboard } : {}
@@ -6366,20 +6372,6 @@ function maybeQueueQuickDownload(id, score) {
         return { status: 404, body: Buffer.alloc(0), type: 'text/plain' }
       },
     },
-
-    /** 交流群二维码（随插件分发的静态图，不用联网） */
-    '/qq-group-qr': {
-      methods: ['GET'],
-      handler: async () => {
-        /* 群换过号：优先用新的 png，老 jpg 留作兜底 */
-        for (const name of ['qq-group.png', 'qq-group.jpg']) {
-          const f = join(PLUGIN_DIR, 'assets', name)
-          if (existsSync(f)) return sendFile(f)
-        }
-        return bad(404, '没有找到群二维码图片')
-      },
-    },
-
 
     /** 检索面板背景：清单 + 当前选择 */
     '/bg/list': {

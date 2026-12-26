@@ -828,7 +828,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.13.4'
+    const CLIENT_BUILD = '1.13.5'
     /* 壁纸轮「每轮软收藏」的当前值：模块级持有，跑一轮时直接塞进 preset，
        不依赖它和 runOnce 是不是同一个组件作用域。 */
     const PG_WALL_BM = { v: 1500 }
@@ -4879,17 +4879,6 @@ html[data-pg-lib-scrolling] [data-pg-lib-card][data-pg-rainbow]::after{display:n
 [data-pg-theme="light"] [data-pg-kbfixed]{color:#8a5a12;}
 [data-pg-theme="light"] [data-pg-kbfixed] b{color:#92400e;background:#fef3c7;border-color:#eab308;}
 [data-pg-aboutline]{font-size:var(--pg-fs-4);font-weight:700;line-height:1.9;}[data-pg-aboutline][data-blue]{color:#60a5fa;}[data-pg-aboutline][data-blue] a{color:#93c5fd;text-decoration:none;}[data-pg-aboutline][data-blue] a:hover{text-decoration:underline;}[data-pg-aboutline][data-white]{color:var(--dsw-alias-label-secondary,#e5e7eb);font-weight:600;}[data-pg-section2][data-pink]{color:#f472b6;}[data-pg-section3][data-pink]{color:#f472b6;}[data-pg-btn][data-pink]{background:rgba(244,114,182,.16);border-color:rgba(244,114,182,.5);color:#f9a8d4;}[data-pg-btn][data-pink]:hover{background:rgba(244,114,182,.28);color:#fff;}[data-pg-section2][data-yellow]{color:#fbbf24;}[data-pg-section2][data-orange]{color:#fb923c;}[data-pg-section2][data-cyan]{color:#22d3ee;}
-[data-pg-qq]{display:flex;align-items:center;gap:var(--pg-gap-7);margin:10px 0 4px;padding:10px 12px;border-radius:var(--pg-r-5);border:1px solid rgba(127,127,127,.26);background:rgba(127,127,127,.07);}
-[data-pg-qqimg]{width:96px;height:96px;object-fit:cover;border-radius:var(--pg-r-4);border:1px solid rgba(127,127,127,.28);background:#fff;flex:0 0 auto;}
-[data-pg-qqinfo]{display:flex;flex-direction:column;gap:var(--pg-gap-3);min-width:0;}
-[data-pg-qqname]{font-size:var(--pg-fs-6);font-weight:800;letter-spacing:.02em;}
-[data-pg-qqnum]{align-self:flex-start;border:1px solid rgba(96,165,250,.5);background:rgba(96,165,250,.14);color:#93c5fd;font:inherit;font-size:var(--pg-fs-5);font-weight:800;padding:5px 11px;border-radius:var(--pg-r-4);cursor:pointer;letter-spacing:.02em;}
-[data-pg-qqnum]:hover{background:rgba(96,165,250,.26);border-color:rgba(96,165,250,.8);}
-[data-pg-qqhint]{font-size:var(--pg-fs-3);color:var(--dsw-alias-label-tertiary,#8b919a);}
-[data-pg-theme="light"] [data-pg-qq]{border-color:rgba(0,0,0,.12);background:rgba(59,130,246,.06);}
-[data-pg-theme="light"] [data-pg-qqname]{color:#1b1e26;}
-[data-pg-theme="light"] [data-pg-qqnum]{color:#1d4ed8;border-color:rgba(59,130,246,.5);background:rgba(59,130,246,.12);}
-[data-pg-theme="light"] [data-pg-qqhint]{color:#5d6675;}
 /* —— 新用户画像引导弹窗（登录后一次性） —— */
 [data-pg-nudgesheet]{display:flex;flex-direction:column;width:min(620px,94vw);padding:20px 22px 16px;border-radius:var(--pg-r-6);}
 [data-pg-nudge]{display:flex;flex-direction:column;gap:var(--pg-gap-6);}
@@ -5458,8 +5447,6 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-fbcard]{flex:1 1 250px;min-width:230px;padding:12px;border-radius:var(--pg-r-5);background:rgba(127,127,127,.08);border:1px solid rgba(148,163,184,.28);}
 [data-pg-theme="light"] [data-pg-fbcard]{background:#f8fafc;border-color:#e2e8f0;}
 [data-pg-fbcap]{font-size:var(--pg-fs-4);font-weight:800;letter-spacing:.4px;opacity:.78;margin:0 0 8px;}
-[data-pg-fbqr]{width:172px;height:172px;object-fit:contain;border-radius:var(--pg-r-4);background:#fff;display:block;margin:0 auto 8px;}
-[data-pg-fbqq]{width:100%;justify-content:center;}
 [data-pg-fblink]{display:block;padding:9px 11px;margin:6px 0;border-radius:var(--pg-r-4);text-decoration:none !important;font-weight:700;font-size:var(--pg-fs-5);line-height:1.4;color:#fda4a4;border:1px solid rgba(239,68,68,.32);background:rgba(239,68,68,.08);}
 [data-pg-fblink]:hover{background:rgba(239,68,68,.16);text-decoration:underline !important;}
 [data-pg-fblink]:focus-visible{text-decoration:underline !important;outline:2px solid rgba(248,113,113,.8);outline-offset:1px;}
@@ -12051,59 +12038,25 @@ function pgPickTip() {
   return { kind, text }
 }
 
-/* 给作者提意见：群号 / 二维码 / B 站视频 / 仓库与 issue，全在一个弹窗里 */
-function FeedbackSheet({ onClose, say, theme = '' }) {
-  const QQ_GROUP = '1135741595'
-  const [copied, setCopied] = React.useState(false)
-  const copyQq = async () => {
-    try {
-      await navigator.clipboard.writeText(QQ_GROUP)
-      setCopied(true)
-      if (typeof say === 'function') say('群号已复制：' + QQ_GROUP, 'good', 3000)
-      setTimeout(() => setCopied(false), 1600)
-    } catch (e) {
-      if (typeof say === 'function') say('复制失败，手动选一下：' + QQ_GROUP, 'warn', 4200)
-    }
-  }
+const PG_ISSUES_URL = 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible/issues'
+/* 本分支反馈：只指向自己的 GitHub Issues（npm 包的 bugs.url 也指向这里）；原作者的 QQ群 / 二维码 / B站 / 原版 issue 已移除。 */
+function FeedbackSheet({ onClose, theme = '' }) {
   return h('div', {
     'data-pg-modal': '', 'data-pg-fbsheet': '', 'data-pg-theme': theme || undefined,
     onClick: (e) => { if (e.target === e.currentTarget) onClose() },
   },
   h('div', { 'data-pg-fbpanel': '', 'data-pg-sheet': '' },
     h('div', { 'data-pg-lkhead': '' },
-      h('div', { 'data-pg-lktitle': '' }, '原作者 / 原版社区（非本分支）'),
+      h('div', { 'data-pg-lktitle': '' }, '反馈 / 提 issue'),
       h('button', { 'data-pg-btn': '', type: 'button', onClick: onClose }, '关闭')),
     h('div', { 'data-pg-fbbody': '' },
       h('div', { 'data-pg-fbcard': '' },
-        h('div', { 'data-pg-fbcap': '' }, '原作者社区群（非本分支，最快）'),
-        h('img', { 'data-pg-fbqr': '', src: BASE + '/qq-group-qr', alt: 'DSH插件交流群二维码' }),
-        h('button', {
-          'data-pg-btn': '', 'data-pg-fbqq': '', type: 'button', title: '点一下复制群号', onClick: copyQq,
-        }, copied ? '已复制 ✓' : ('群号：' + QQ_GROUP))),
-      h('div', { 'data-pg-fbcard': '' },
-        h('div', { 'data-pg-fbcap': '' }, '其他能找到原作者的地方'),
+        h('div', { 'data-pg-fbcap': '' }, '本分支的反馈入口'),
         h('a', {
-          'data-pg-fblink': '', 'data-fb': 'bili', href: 'https://www.bilibili.com/video/BV19YWn6CEur',
-          target: '_blank', rel: 'noreferrer',
-        },
-          h('svg', { 'data-pg-fbico': '', viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' },
-            h('path', { d: 'M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z', fill: '#fff' })),
-          h('span', { 'data-pg-fblabel': '' }, 'B 站介绍')),
-        h('a', {
-          'data-pg-fblink': '', 'data-fb': 'gh', href: 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery',
-          target: '_blank', rel: 'noreferrer',
-        },
-          h('svg', { 'data-pg-fbico': '', viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' },
-            h('path', { d: 'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12', fill: '#fff' })),
-          h('span', { 'data-pg-fblabel': '' }, 'GitHub 仓库')),
-        h('a', {
-          'data-pg-fblink': '', 'data-fb': 'gh', 'data-primary': '', href: 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery/issues/new',
-          target: '_blank', rel: 'noreferrer',
-        },
-          h('svg', { 'data-pg-fbico': '', viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' },
-            h('path', { d: 'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12', fill: '#fff' })),
-          h('span', { 'data-pg-fblabel': '' }, '提 issue')),
-                h('div', { 'data-pg-fbhint': '' }, '提的时候写清楚：哪一步、看到什么、你期望什么；有截图最好。')))))
+          'data-pg-fblink': '', 'data-fb': 'gh', 'data-primary': '',
+          href: PG_ISSUES_URL, target: '_blank', rel: 'noreferrer',
+        }, h('span', { 'data-pg-fblabel': '' }, 'GitHub Issues（npm 包的反馈入口）')),
+        h('div', { 'data-pg-fbhint': '' }, '这是 AI 生成的 Linux 兼容分支的反馈入口，不是原作者的原版社区。请写清楚：哪一步、看到什么、期望什么；有截图最好。不要粘贴 API key、cookie、refresh_token、gallery.json 或其它个人数据。')))))
 }
 
 /* 画廊检索：一个像聊天框的入口 —— 平时问用法（默认用你此刻的模型），粘 pid 就查作品、收进库 *//* 画廊检索：一个像聊天框的入口 —— 平时问用法（默认用你此刻的模型），粘 pid 就查作品、收进库 */
@@ -12896,7 +12849,7 @@ function LookupSheet({ onClose, say, theme = '' }) {
           }, String(t) + ' ×'))
           : h('span', { 'data-pg-lkmeta': '' }, '（还没设）'),
         h('input', {
-          'data-pg-in': '', type: 'text', value: tagIn, placeholder: '比如 白丝 / 萝莉', style: { width: '150px' },
+          'data-pg-in': '', type: 'text', value: tagIn, placeholder: '比如 猫耳 / 风景', style: { width: '150px' },
           onChange: (e) => setTagIn(e.target.value),
           onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(tagIn, true) } },
         }),
@@ -13247,6 +13200,7 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
       const [paths, setPaths] = React.useState('')
       const [kbKeys, setKbKeys] = React.useState({ ...KB_DEFAULTS })
       const [tags, setTags] = React.useState('')
+      const [privateFavoriteTags, setPrivateFavoriteTags] = React.useState([])
       const [all, setAll] = React.useState(true)
       const [autoAdd, setAutoAdd] = React.useState(true)
       const [trashDays, setTrashDays] = React.useState(2)
@@ -13721,7 +13675,6 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
       const [version, setVersion] = React.useState('0.7.39')
       const [stars, setStars] = React.useState(null)
       const [updateMsg, setUpdateMsg] = React.useState('')
-    const [qqCopied, setQqCopied] = React.useState(false)
       /* 更新弹窗：null = 关闭；{loading:true} / {error} / {info} */
       const [upd, setUpd] = React.useState(null)
       React.useEffect(() => {
@@ -13756,6 +13709,7 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
           setPaths((c.workspacePaths || []).join('\n'))
           setKbKeys(kbSetKeys(c.keyboard))
           setTags((c.favoriteTags || []).join('、'))
+          setPrivateFavoriteTags(Array.isArray(c.privateFavoriteTags) ? c.privateFavoriteTags.map((x) => String(x || '').trim()).filter(Boolean) : [])
           setAll(c.showInAllWorkspaces !== false)
           setAutoAdd(c.autoAddRated !== false)
           setTrashDays(Number(c.trashDays) || 2)
@@ -14308,15 +14262,41 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
         const nm = baseName.replace(/[\\/:*?"<>|]+/g, '_')
         let taste = null
         try { taste = await api('/taste/weights') } catch { /* ignore */ }
+        /* 旧喜爱标签隔离：privateFavoriteTags 只在本机参与使用，不写进导出文件。
+           画像里同标签的条目也剔除，避免上传偏好预设时带出旧 XP。 */
+        const priv = new Set((privateFavoriteTags || []).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean))
+        const isPrivateTag = (x) => priv.has(String(x || '').trim().toLowerCase())
+        const cleanList = (v) => {
+          if (Array.isArray(v)) {
+            return v
+              .filter((x) => !(x && typeof x === 'object' && (isPrivateTag(x.tag) || isPrivateTag(x.name))))
+              .filter((x) => !(typeof x === 'string' && isPrivateTag(x)))
+              .map(cleanList)
+          }
+          if (v && typeof v === 'object') {
+            const out = {}
+            for (const [k, x] of Object.entries(v)) {
+              if (typeof x === 'string' && priv.size && [...priv].some((t) => x.toLowerCase().includes(t))) continue
+              out[k] = cleanList(x)
+            }
+            return out
+          }
+          return v
+        }
+        const stripPrivateLines = (text) => String(text || '').split(/\r?\n/)
+          .filter((line) => !(priv.size && [...priv].some((t) => line.toLowerCase().includes(t)))).join('\n')
+        const publicFavTags = tagList().filter((t) => !isPrivateTag(t))
+        const publicTagStats = tagStats.filter((x) => !x.favOnly && !isPrivateTag(x.tag))
+          .map((x) => ({ tag: x.tag, works: x.works, rated: x.rated, avg: x.avg }))
         const obj = {
           kind: 'dsh-pixiv-Kindred-Gallery-prefs',
           name: baseName,
-          favoriteTags: tagList(),
-          runKeywords,
-          runBlacklist,
+          favoriteTags: publicFavTags,
+          runKeywords: stripPrivateLines(runKeywords),
+          runBlacklist: stripPrivateLines(runBlacklist),
           scoreStops,
-          tagStats: tagStats.filter((x) => !x.favOnly).map((x) => ({ tag: x.tag, works: x.works, rated: x.rated, avg: x.avg })),
-          taste,
+          tagStats: publicTagStats,
+          taste: cleanList(taste),
           exportedAt: new Date().toISOString(),
         }
         const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })
@@ -14327,7 +14307,7 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
         a.click()
         a.remove()
         setTimeout(() => { try { URL.revokeObjectURL(a.href) } catch { /* ignore */ } }, 4000)
-        note('已导出当前预设 JSON（同名文件会下载到浏览器默认下载目录）', 'good')
+        note('已导出当前预设 JSON（已排除 ' + (tagList().length - publicFavTags.length) + ' 个隔离的旧喜爱标签）', 'good')
       }
       const applyPreset = async (p, mode) => {
         try {
@@ -14761,6 +14741,9 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
             const nm = base.replace(/[\\/:*?"<>|]+/g, '_')
             const obj = { kind: 'dsh-pixiv-Kindred-Gallery-runpreset', preset: { ...(runPresetDraft || {}) } }
             delete obj.preset.blank
+            delete obj.preset.favoriteTags
+            delete obj.preset.privateFavoriteTags
+            delete obj.preset.tagStats
             const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })
             const a = document.createElement('a')
             a.href = URL.createObjectURL(blob)
@@ -14936,7 +14919,7 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
               field('混合时后半边占比 %', rpNum('ratingShare', 0, 100))),
             field('我想看到的内容（看图判断，写画面/场景）', h('textarea', {
               'data-pg-input': '', rows: 3,
-              placeholder: '例：连环寄生——女生被寄生后继续寄生别人，画面上能同时看到施体和受体',
+              placeholder: '例：两个人物互动的场景、发生的动作或关系变化',
               value: runPresetDraft.contentNote || '',
               onChange: (e) => setRP('contentNote', e.target.value),
               style: { width: '100%', resize: 'vertical', minHeight: '64px' },
@@ -15484,6 +15467,7 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
             h('button', { 'data-pg-btn': '', disabled: !activePreset, title: '给当前选用的预设改名', onClick: () => { const cur = presets.find((x) => x.id === activePreset); if (cur) renamePreset(cur) } }, '重命名当前预设'),
             h('button', { 'data-pg-btn': '', title: '把当前的标签均分等参数保存成一个新的偏好预设', onClick: () => { savePreset(makePresetName()); setPresetName('') } }, '保存当前为预设'),
             h('button', { 'data-pg-btn': '', title: '把当前偏好另存成 JSON 文件，方便发给别人', onClick: exportPrefsJson }, '另存为当前预设')),
+          h('div', { 'data-pg-note2': '', style: { marginTop: '2px' } }, '隐私：“另存为当前预设”（偏好预设）会自动排除隔离的旧喜爱标签（privateFavoriteTags）及对应画像条目；跑轮预设的“导出”仍会包含该预设自己的 tags / contentNote，请确认后再分享。'),
           presets.length ? presets.map((p) => h('div', { 'data-pg-preset': '', key: p.id },
             h('div', { style: { flex: 1, minWidth: 0 } },
               h('div', { 'data-pg-presetname': '' }, p.name, activePreset === p.id ? h('span', { 'data-pg-presetactive': '' }, '当前') : null),
@@ -15856,22 +15840,7 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
             href: projectUrl || 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible',
             target: '_blank', rel: 'noreferrer', 'data-pg-link': '', 'data-pg-repolink': '',
           }, projectUrl || 'github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible')),
-          h('div', { 'data-pg-qq': '' },
-            h('img', { 'data-pg-qqimg': '', src: `${BASE}/qq-group-qr`, alt: 'DSH插件交流群二维码', title: '扫码进群' }),
-            h('div', { 'data-pg-qqinfo': '' },
-              h('div', { 'data-pg-qqname': '' }, '原作者社区：DSH插件交流群（非本分支）'),
-              h('button', {
-                'data-pg-qqnum': '', type: 'button', title: '点击复制群号',
-                onClick: async () => {
-                  try {
-                    await navigator.clipboard.writeText('1135741595')
-                    setQqCopied(true)
-                    window.setTimeout(() => setQqCopied(false), 1600)
-                    say?.('群号已复制：1135741595', 'good')
-                  } catch (e) { say?.('复制失败：' + String(e?.message ?? e), 'warn') }
-                },
-              }, qqCopied ? '已复制 ✓' : '群号：1135741595'),
-              h('div', { 'data-pg-qqhint': '' }, '扫码进群 · 点群号复制'))),
+          h('div', { 'data-pg-aboutline': '', 'data-blue': '' }, '本分支反馈（Issues）：', h('a', { href: PG_ISSUES_URL, target: '_blank', rel: 'noreferrer', 'data-pg-link': '' }, 'github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible/issues')),
           h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' } },
             h('span', { 'data-pg-note2': '' }, `版本 ${version}`),
             h('a', {
@@ -16562,20 +16531,17 @@ function TutorialSheet({ onClose }) {
       h('div', { 'data-pg-toolbar': '' },
         h('div', { 'data-pg-grow': '' }, h('div', { 'data-pg-title': '', style: { fontSize: '18px' } }, '新手教程❤️')),
         h('button', { 'data-pg-btn': '', onClick: onClose }, '关闭')),
-      h('div', { 'data-pg-tuth1': '' }, '1. v1.0.0 视频介绍'),
-      h('a', {
-        'data-pg-fblink': '', 'data-fb': 'bili', 'data-pg-tutvideo': '', href: 'https://www.bilibili.com/video/BV19YWn6CEur', target: '_blank', rel: 'noreferrer',
-        style: { width: 'auto', padding: '9px 18px' }, title: '在 B 站看这支视频版新手教程',
-      },
-        h('svg', { 'data-pg-fbico': '', viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' },
-          h('path', { d: 'M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z', fill: '#fff' })),
-        h('span', { 'data-pg-fblabel': '' }, '看新手教程 v1.0.0')),
+      h('div', { 'data-pg-tuth1': '' }, '1. 本分支说明与反馈'),
+      h('div', { 'data-pg-tutcard': '' },
+        h('p', { key: 0 }, '这是 AI 生成的 Linux 兼容分支，不是原作者官方项目。原作者的原版在 Linux 上也能使用，只有个别依赖桌面 / 图形界面的功能在 headless Linux 下不兼容；没有特殊需要请优先使用原版。'),
+        h('p', { key: 1 }, '本分支的问题 / 反馈请走本分支 Issues（npm 包的反馈入口）：'),
+        h('a', { 'data-pg-fblink': '', 'data-fb': 'gh', href: PG_ISSUES_URL, target: '_blank', rel: 'noreferrer', style: { width: 'auto', padding: '9px 18px' } }, '反馈 / 提 issue')),
       h('div', { 'data-pg-tuth1': '', 'data-tone': 'pink' }, '2. 核心教程'),
       h('div', { 'data-pg-tutcard': '', 'data-pg-tutlong': '' },
         h('p', { key: 0 }, "因为这本质上是个通过「打分」来调整筛选、通过「最近收藏的满分作品」来进行口味画像分析的插件，所以自然需要不断地打分。本质上可以说就是打分小游戏：打得准，就推更多带你喜欢的标签的作品；而打过的 10 分作品在做完「画风口味分析」后，同样会深层次地影响给你推荐的画风。"),
         h('p', { key: 1, 'data-pg-tutlead': '' }, "两条路线："),
-        h('p', { key: 2 }, "① 在有个已经用了很久的 p 站号时：打开🪜 → 插件设置里登录 p 站号 →「读取当前账号偏好」（号上所有的收藏和关注）→ 会自动填入一些喜好标签并生成口味画像分析 → 直接回主界面选择预设「溺爱模式」或者「航班模式（开 R18）」→ 点跑一轮或者跑多轮获得卡片 → 开始正式给卡片打分。"),
-        h('p', { key: 3 }, "② 第一次用 p 站：打开🪜 → 插件设置里注册 → 回到插件登录 p 站号 → 去「标签相关设置」里的「喜好标签」手动添加自己最核心的几个 XP 标签 → 直接回主界面选择预设「溺爱模式」或者「航班模式（开 R18）」→ 点跑一轮或者跑多轮获得卡片 → 开始正式给卡片打分。"),
+        h('p', { key: 2 }, "① 在有个已经用了很久的 p 站号时：打开🪜 → 插件设置里登录 p 站号 →「读取当前账号偏好」（号上所有的收藏和关注）→ 会自动填入一些喜好标签并生成口味画像分析 → 直接回主界面选择预设「探索模式」「溺爱模式」或你自己保存的预设→ 点跑一轮或者跑多轮获得卡片 → 开始正式给卡片打分。"),
+        h('p', { key: 3 }, "② 第一次用 p 站：打开🪜 → 插件设置里注册 → 回到插件登录 p 站号 → 去「标签相关设置」里的「喜好标签」手动添加自己最核心的几个 XP 标签 → 直接回主界面选择预设「探索模式」「溺爱模式」或你自己保存的预设→ 点跑一轮或者跑多轮获得卡片 → 开始正式给卡片打分。"),
         h('p', { key: 4, 'data-pg-tutwarn': '' }, "⚠️ 如果你明确讨厌某个标签、且完全不想刷到它，就将这个标签加入到黑名单里 ⚠️"),
         h('p', { key: 5 },
           h('span', { 'data-pg-tutunderline': '' }, "🐳 默认设置里：低于等于 5 分的作品不会入库，而是自动销毁缩略图，只保留你对其的评分（可在设置-子菜单设置-作品后续管理里更改）；9–10 分的作品会自动下载原图（可在下载管理里更改），而且还会自动帮你在 p 站收藏点赞。（作品后续管理里更改）")),
@@ -18762,8 +18728,6 @@ function GalleryTab2({ onScopeChanged }) {
         { value: 'all', label: '全部模式', mode: '' },
         { value: 'explore', label: '探索模式', mode: 'explore' },
         { value: 'follow', label: '溺爱模式', mode: 'follow' },
-        { value: 'flight', label: '涩涩·平稳航班', mode: 'flight' },
-        { value: 'man', label: '涩涩·man', mode: 'man' },
         { value: 'custom', label: '自定义', mode: 'custom' },
       ]
       const ratingFilterOptions = [
@@ -19203,7 +19167,7 @@ h('div', { 'data-pg-themestack': '' },
           SHOW_STAR ? h('a', { 'data-pg-tutstar': '', href: 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible', target: '_blank', rel: 'noreferrer', title: '喜欢的话给本分支点个 Star🌟（也请支持原作者原版）' },
             h('span', { 'data-pg-tutstar-i': '' }, '🌟'), '给画廊点 Star') : null,
           h('button', { 'data-pg-btn': '', 'data-pg-tutbtn': '', title: '第一次用？先看看三种玩法', onClick: () => setTutOpen(true) }, '新手教程❤️'),
-          h('button', { 'data-pg-btn': '', 'data-hue': 'red', 'data-pg-feedbackbtn': '', title: '原作者 / 原版社区：群号、B 站介绍、GitHub 与 issue（非本分支）', onClick: () => setFbOpen(true) }, '🥵 原作者 / 原版社区'),
+          h('button', { 'data-pg-btn': '', 'data-hue': 'red', 'data-pg-feedbackbtn': '', title: '本分支反馈 / 提 issue（npm 包的反馈入口）', onClick: () => setFbOpen(true) }, '反馈 / 提 issue'),
           ),
           )),
         (homeMig && !homeMigHide) ? h('div', { 'data-pg-homemig': '', 'data-done': homeMig.phase === 'done' ? '' : undefined, 'data-err': homeMig.phase === 'error' ? '' : undefined, 'data-fade': homeMigFade ? '' : undefined },
@@ -19562,7 +19526,9 @@ h('div', { 'data-pg-themestack': '' },
                 })),
               h('div', { 'data-pg-devnote': '' },
                 h('b', {}, '插件仍在开发中，'),
-                h('span', {}, '若有不完善之处，( ＾∀＾）／欢迎来提 issue 和 pr')),
+                h('span', {}, '若有不完善之处，欢迎到 '),
+                h('a', { href: PG_ISSUES_URL, target: '_blank', rel: 'noreferrer' }, '本分支 GitHub Issues'),
+                h('span', {}, ' 提 issue / PR')),
               h('div', { 'data-pg-cirno': '' },
                 h('div', { 'data-pg-cirnotext': '' }, '琪露诺只是在Q弹旋转而已~'),
                 h('img', {
@@ -20043,7 +20009,7 @@ h('div', { 'data-pg-themestack': '' },
             h('div', {
               'data-pg-gatenote': '',
               style: { paddingTop: '0', fontSize: '12.5px' },
-            }, '就算开好了，pixiv 那边也要几分钟才认（有时候更久）。等着的时候可以先跑「谁不喜欢白丝萝莉（麻麻）❤️」——那套只刷全年龄，不吃这个开关。'),
+            }, '就算开好了，pixiv 那边也要几分钟才认（有时候更久）。等着的时候可以先跑一个全年龄预设（例如「探索模式」），不吃这个开关。'),
             gateBatchRef.current ? h('div', { 'data-pg-gatenote': '', style: { marginTop: '8px' } },
               '这一批已经停在这里：后面的 ' + (gateBatchRef.current.n - gateBatchRef.current.i + 1) + ' 轮不会自己往下走，已经跑完的 ' + gateBatchRef.current.okCount + ' 轮都保留在「卡片」里。') : null,
             h('div', { 'data-pg-achfoot': '' },
