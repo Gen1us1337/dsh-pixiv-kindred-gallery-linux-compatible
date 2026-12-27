@@ -12,7 +12,7 @@
 - npm：`dsh-pixiv-kindred-gallery-linux-compatible`
 - GitHub（本分支）：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible>
 - 原作者仓库（推荐优先）：<https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery>
-- 当前版本：**1.14.0**
+- 当前版本：**1.14.1**
 - 目标环境：**headless Linux 上的 DSH 0.3（CLI / web profile）**。运行时代码不含 Windows 专属分支或脚本。
 - 许可：**MIT**（免费使用、修改、再分发；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 
@@ -48,7 +48,7 @@
 ## 安装（推荐：npm）
 
 ```bash
-dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.14.0
+dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.14.1
 ```
 
 然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里只有一个「Pixiv 知心画廊」；刷 Pixiv 的登录 / 下载 / 定时等设置已并入画廊设置的一处（在设置页里展开「刷 Pixiv（已并入知心画廊）」），不再有独立的「刷 Pixiv」设置页，也不再创建第二个「刷 Pixiv」工作区。侧栏只有「知心画廊」工作区与入口。
@@ -137,9 +137,12 @@ dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery-linux-compa
 **仍不兼容 / 限制**
 
 - **headless Linux**：v0.3.0 没有 Linux 本地代理客户端，无法由 ShadowRelay 提供本机 HTTP 代理；需要自备本地 HTTP 代理，或在 Windows 上运行 Relay Air 供同机画廊使用。
+- **连接信息不会自动导入**：画廊不会读取 Relay Air / 旧客户端的 `client.json`、`secrets/client.token`、`client-bootstrap.json` 或服务器 `server.json`，也不会发现服务器；服务器地址、端口、`tlsCertSha256`、令牌必须由用户手动填写并保存到画廊自己的 0600 文件。Control API 连接为直连 TLS，不经画廊的 `proxyUrl`。
 - **本地代理回退端口**：Relay Air 在 17890 被占用时改用随机回环端口，Control API 无法查到该端口；画廊只能探测你填的 `proxyUrl`。
-- **控制 API 只增删域名**：端口 / IP CIDR / 默认模式 / allowGlobal 只读，需在服务器控制台改；`channels.list` 含已断开的历史会话；离线改 `server.json` 需要重启服务端才生效。
-- **不订阅事件**：插件不保持长连接监听 `rules.changed`，规则变化后需手动刷新；也不实现 `RULE_SYNC` / `OPEN_GLOBAL`。
+- **控制 API 只增删域名**：`rules.add/remove` 只接受 domain；端口 / IP CIDR / 默认模式 / allowGlobal 在 `config.get` 中只读，需在服务器控制台改；`channels.list` 含已断开的历史会话；离线改 `server.json` 需要重启服务端才生效。
+- **UI 只提供「补齐 Pixiv 域名」**：没有任意域名新增/删除输入框，也没有暴露 `rules.remove`、`ping`、`hello` 或通用 op 调用界面；`ensure-pixiv` 只对 `pixiv.net` / `pximg.net` / `pixiv.org` 调用 `rules.add`。
+- **不订阅事件 / 不保持长连接**：插件只在用户点击时建立一次 TLS 短连接并关闭，不后台轮询、不监听 `rules.changed`；规则变化后需手动刷新；也不实现 `RULE_SYNC` / `OPEN_GLOBAL`。
+- **没有节点/出口相关功能**：不提供节点切换、出口 IP 查询、IP 轮换、订阅刷新或测速（v0.3.0 的 Control API 也只暴露规则/配置/通道/延迟语义，不是节点池接口）。
 - **流量边界**：智能模式未命中服务器规则的目标本机直连；全局模式是 Relay Air 的 Wintun 数据面能力（`OPEN_GLOBAL`），画廊只把自身 HTTP 请求交给本机代理端口；UDP / IPv6 / 任意非 TCP 流量不在本插件的代理范围内（见 ShadowRelay `structure/README.md` 边界）。
 - **视觉端点**：仍直连，不经 ShadowRelay（除非其域名/端口另行在 ShadowRelay 服务端白名单中配置）。
 
@@ -213,6 +216,11 @@ node tools/merge-duty-client.mjs   # 改过 duty/client.js 后重新合并
 - 如要分享其它截图 / 日志 / 预设，请同样先脱敏；本机备份文件（如果保留）不要上传。
 
 ## 更新日志
+
+### 1.14.1
+
+- **README 补全 ShadowRelay v0.3.0 适配的未实现 / 不兼容边界**：连接信息不自动从 client.json / secrets / bootstrap / server.json 导入（需手填并保存到画廊自己的 0600 文件）；Control API 直连 TLS、不经代理；`rules.add/remove` 只接受域名，UI 仅提供 `ensure-pixiv`；`rules.remove` / `ping` / 通用 op 未暴露界面；控制连接为按需短连接，不订阅 `rules.changed`；不实现 `RULE_SYNC` / `OPEN_GLOBAL`；不提供节点 / 出口 IP / 轮换 / 订阅 / 测速；headless Linux 无本地代理客户端、本地代理回退端口不可发现、UDP/IPv6 不在代理范围。
+- 仅文档与版本号变更，无运行逻辑变化。
 
 ### 1.14.0
 
