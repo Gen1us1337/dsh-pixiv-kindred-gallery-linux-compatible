@@ -19,6 +19,13 @@ import {
   probeShadowRelay, shadowrelayStatus, isShadowRelayClientPath, shadowrelayRulesPath,
   normalizeLocalProxyUrl, SHADOWRELAY_DEFAULT_PROXY,
 } from '../duty/lib/shadowrelay.mjs'
+import {
+  CONTROL_TYPE_API_REQUEST, CONTROL_TYPE_API_RESPONSE,
+  encodeControlFrame, decodeControlFrames,
+  normalizeControlFingerprint, validateControlConnection,
+  saveShadowRelayControlConfig, publicShadowRelayControlConfig,
+  readShadowRelayControlConfig, clearShadowRelayControlConfig,
+} from '../lib/shadowrelay-control.mjs'
 
 let bad = 0
 const ok = (cond, msg) => {
@@ -36,7 +43,7 @@ const tmpHome = mkdtempSync(join(tmpdir(), 'pg-shadowrelay-'))
 try {
   console.log('[1] 规则 JSON 白名单 / 拒绝连接凭据')
   const p1 = parseShadowRelayRulesJson(JSON.stringify(sampleRules))
-  ok(p1.ok === true, '完整 v0.2.2 规则（schemaVersion/kind/domains/ports/ipCidrs）接受')
+  ok(p1.ok === true, '完整 v0.2.x 旧版规则（schemaVersion/kind/domains/ports/ipCidrs）接受（v0.3.0 新客户端不再有本地 rules.json）')
   ok(p1.rules.domains.length === 3 && p1.rules.domains.includes('pximg.net'), 'domains 小写、去 *.、去重并去尾点')
   ok(p1.rules.ports.length === 2 && p1.rules.ports[0] === 80 && p1.rules.ports[1] === 443, 'ports 去重排序')
   ok(parseShadowRelayRulesJson('{"domains":["pixiv.org"],"ports":[443]}').ok === true, '最小形式 domains/ports 也接受')
@@ -192,6 +199,47 @@ try {
   ok(!idxSrc.includes('请先在刷Pixiv 插件里重新登录账号'), '登录失败提示不再指向不存在的独立刷Pixiv插件')
   const clientSrc = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   ok(!clientSrc.includes('在刷Pixiv 插件里重新登录 pixiv 账号'), '前端“账号未登录”弹窗不再要求去刷Pixiv插件登录')
+
+  console.log('[10] ShadowRelay v0.3.0 Control API 客户端（帧 / 校验 / 本地连接配置）')
+  ok(normalizeControlFingerprint('AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99') === 'aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899', '指纹去冒号并转小写（与 Hashes.normalizeFingerprint 一致）')
+  let badFp = false
+  try { normalizeControlFingerprint('not-a-fingerprint') } catch { badFp = true }
+  ok(badFp, '非法证书指纹被拒绝')
+  let badTok = false
+  try { validateControlConnection({ host: '127.0.0.1', port: 1, tlsCertSha256: 'a'.repeat(64), token: 'short' }) } catch { badTok = true }
+  ok(badTok, '过短的客户端令牌被拒绝')
+  let badHost = false
+  try { validateControlConnection({ host: 'https://x', port: 1, tlsCertSha256: 'a'.repeat(64), token: 'x'.repeat(16) }) } catch { badHost = true }
+  ok(badHost, '带 http(s):// 的服务器地址被拒绝')
+  const body = Buffer.from(JSON.stringify({ id: 1, op: 'ping', token: 'x'.repeat(16), args: {}, clientId: 'pixiv-gallery' }), 'utf8')
+  const frame = encodeControlFrame(CONTROL_TYPE_API_REQUEST, body)
+  ok(frame[0] === 1 && frame[1] === CONTROL_TYPE_API_REQUEST && frame.readUInt16BE(2) === body.length, 'API 请求帧头：version=1 / type=10 / u16 长度')
+  const together = Buffer.concat([frame, encodeControlFrame(CONTROL_TYPE_API_RESPONSE, Buffer.from('{"id":1,"ok":true}'))])
+  const dec = decodeControlFrames(together)
+  ok(dec.frames.length === 2 && dec.frames[0].type === CONTROL_TYPE_API_REQUEST && dec.frames[1].type === CONTROL_TYPE_API_RESPONSE && dec.rest.length === 0, 'API 帧可连续解码')
+  const partial = decodeControlFrames(frame.subarray(0, 5))
+  ok(partial.frames.length === 0 && partial.rest.length === 5, '半截帧留在 rest，不误解析')
+  let badFrame = false
+  try { decodeControlFrames(Buffer.from([2, 10, 0, 1, 0])) } catch { badFrame = true }
+  ok(badFrame, '版本不匹配的帧被拒绝')
+  let tooLarge = false
+  try { encodeControlFrame(CONTROL_TYPE_API_REQUEST, Buffer.alloc(32769)) } catch { tooLarge = true }
+  ok(tooLarge, '超过 32 KiB 的 API 帧被拒绝')
+  const ctlPin = 'b'.repeat(64), ctlTok = 'tok-' + 'x'.repeat(28)
+  const pub1 = saveShadowRelayControlConfig(tmpHome, { host: '127.0.0.1', port: 19443, tlsCertSha256: ctlPin, token: ctlTok })
+  ok(pub1.configured === true && pub1.tokenSaved === true && !JSON.stringify(pub1).includes(ctlTok) && pub1.tlsCertSha256 === ctlPin, '控制连接配置保存成功，公开视图不回显令牌')
+  const stored = readShadowRelayControlConfig(tmpHome)
+  ok(stored && stored.token === ctlTok && stored.host === '127.0.0.1' && stored.port === 19443, '插件自己的 shadowrelay-control.json 保存了连接信息')
+  saveShadowRelayControlConfig(tmpHome, { host: '127.0.0.1', port: 19444, tlsCertSha256: ctlPin })
+  const kept = readShadowRelayControlConfig(tmpHome)
+  ok(kept && kept.token === ctlTok && kept.port === 19444, '令牌留空保存时保留已有令牌（只改端口/地址）')
+  clearShadowRelayControlConfig(tmpHome)
+  ok(publicShadowRelayControlConfig(tmpHome).configured === false && readShadowRelayControlConfig(tmpHome) === null, '可清除控制连接配置')
+  const idxControlSrc = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
+  const cliControlSrc = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  ok(idxControlSrc.includes("'/proxy/shadowrelay/control/status'") && idxControlSrc.includes("'/proxy/shadowrelay/control/ensure-pixiv'"), '宿主注册 v0.3.0 Control API 状态/补规则路由')
+  ok(cliControlSrc.includes('ShadowRelayControlPanel') && cliControlSrc.includes('ShadowRelay v0.3.0 服务器 Control API') && cliControlSrc.includes('rules.add'), '客户端有 v0.3.0 控制面板并明确 rules.add 语义')
+  ok(cliControlSrc.includes('server-only') && cliControlSrc.includes('v0.3.0 Linux'), '客户端说明 v0.3.0 Linux server-only 的本地代理边界')
 } finally {
   try { rmSync(tmpHome, { recursive: true, force: true }) } catch { /* ignore */ }
 }

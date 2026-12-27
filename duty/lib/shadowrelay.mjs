@@ -1,17 +1,21 @@
 /**
  * ShadowRelay 本地代理助手（headless Linux 适配）。
  *
- * 事实（依据 ShadowRelay v0.2.2 源码/文档核对）：
- *   · 它是「自建单台服务器 + 域名/端口白名单」的本机 HTTP 代理（无 SOCKS、无节点池、无订阅）；
- *   · 本地代理默认 127.0.0.1:17890，仅在客户端已启动并连接服务器后才监听；
- *   · 没有切换节点 / 查询出口 IP / 轮换 IP / 刷新订阅 的控制 API；
- *   · PAC 只是给浏览器做自动配置用的脚本，不是代理数据面；headless Linux 没有浏览器，
- *     **不要依赖 PAC**。ShadowRelay 本地端口本身就是标准 HTTP 代理（支持 CONNECT），
- *     Node 端用 `proxyUrl` 显式走该端口即可；状态轮询只做本地 TCP 探活。
+ * 事实（依据 ShadowRelay v0.3.0 structure / 源码核对）：
+ *   · 它是「自建单台服务器 + 域名/端口白名单」的代理；Windows Relay Air 仍提供本机 HTTP 代理
+ *     （默认 127.0.0.1:17890；被占用时回退随机回环端口，外部无法通过 Control API 得知）；
+ *     v0.3.0 Linux 只发布 server-only，已没有 Linux 本地代理客户端；
+ *   · 新客户端（Relay Air）不再有 RelayWebServer / 本地 /api/*，也没有本地 rules.json；
+ *     规则与网络配置以服务器 server.json 为唯一真源，客户端通过同一 TLS 端口的 Control API
+ *     做 rules.list/add/remove、config.get、channels.list、hello、ping（见 lib/shadowrelay-control.mjs）；
+ *   · PAC 只是旧浏览器路径的兼容脚本，Relay Air 不写系统代理 / PAC；headless Linux 更不需要 PAC。
+ *     本地端口本身就是标准 HTTP 代理（支持 CONNECT），Node 端用 `proxyUrl` 显式走该端口即可；
+ *     状态轮询只做本地 TCP 探活；
+ *   · 没有切换节点 / 查询出口 IP / 轮换 IP / 刷新订阅的控制 API/UI 能力（v0.3.0 同样没有）。
  *
  * 因此这里只做三件事，且**绝不启动、停止或修改 ShadowRelay**：
  *   1. 对 proxyUrl 做本机回环 TCP 探活（headless 不依赖浏览器 PAC）；
- *   2. 校验用户手动粘贴的规则 JSON（只接受 ShadowRelay 规则文件的 5 个白名单字段）；
+ *   2. 校验用户手动粘贴的旧版规则 JSON（仅 v0.2.x / Android 兼容核对；不是 v0.3.0 权威规则）；
  *   3. 把规范化后的规则快照保存在插件自己的目录（不写 ShadowRelay 的配置目录）。
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -234,7 +238,7 @@ export async function probeShadowRelay(proxyUrl, { timeoutMs = 800 } = {}) {
   if (!listening) {
     return {
       configured: true, proxyUrl: norm.proxyUrl, listening: false, ready: false,
-      error: '未检测到本机 HTTP 代理端口在监听；请先在终端启动 shadowrelay-client 并选择开始代理（本插件不会自动启动 ShadowRelay）',
+      error: '未检测到本机 HTTP 代理端口在监听；请先手动开启 ShadowRelay（Windows Relay Air 需管理员开启 Wintun VPN/本地代理；旧 shadowrelay-client 已弃用）或你配置的本地代理（本插件不会自动启动 ShadowRelay）',
     }
   }
   return {

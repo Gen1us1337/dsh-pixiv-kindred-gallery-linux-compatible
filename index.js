@@ -45,6 +45,10 @@ import { TAG_ALIAS } from './lib/tagalias.mjs'
 import { depsSnapshot, chromeExe, pixivScrollDir, playwrightCoreDir, loginPlaywrightStatus, installPlaywrightCore } from './lib/deps.mjs'
 import { loadCfg as loadDutyCfg, saveCfg as saveDutyCfg } from './duty/lib/config.mjs'
 import { isShadowRelayClientPath, shadowrelayStatus, saveShadowRelayRules, clearShadowRelayRules } from './duty/lib/shadowrelay.mjs'
+import {
+  publicShadowRelayControlConfig, saveShadowRelayControlConfig, clearShadowRelayControlConfig,
+  readShadowRelayControlConfig, shadowRelayControlStatus, ensureShadowRelayPixivRules,
+} from './lib/shadowrelay-control.mjs'
 
 /**
  * 1.9.0 起「刷 Pixiv」（原 dsh-pixiv-scroll / dafayu-pixiv-duty）已经内嵌进画廊的 duty/ 目录：
@@ -101,7 +105,7 @@ const MAX_BODY = 1024 * 1024
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const WORK_CONCURRENCY = Math.max(1, Number(process.env.PIXIV_GALLERY_WORK_CONCURRENCY) || 3)
 
-const GALLERY_VERSION = '1.13.5'
+const GALLERY_VERSION = '1.14.0'
 const GALLERY_REPO = 'https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible'
 /* 本次 DSH 启动的身份：前端拿它判断「检索对话要不要清」（换进程＝算一次新的 DSH） */
 const BOOT_ID = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -1313,7 +1317,7 @@ const probeNetwork = async () => {
     if (isShadowRelayClientPath(conf.exe)) {
       return {
         ok: false, started: false,
-        error: 'ShadowRelay 客户端没有非交互启动方式：请在终端手动运行 shadowrelay-client 并选择「开始代理」（本插件不会启动、停止或修改 ShadowRelay）',
+        error: 'ShadowRelay 没有可由插件调用的非交互启动方式：请在 Windows 上以管理员手动开启 Relay Air 的 Wintun VPN/本地代理，或手动启动你的本地代理（本插件不会启动、停止或修改 ShadowRelay）',
         vpn: { ...conf, portOpen: false },
       }
     }
@@ -4176,6 +4180,43 @@ function maybeQueueQuickDownload(id, score) {
           if (!r.ok) return bad(400, r.error || '规则不符合 ShadowRelay 规则文件格式')
           return ok({ ...(await shadowrelayStatus({ home: pixiv, proxyUrl: loadDutyCfg(pixiv).proxyUrl })), saved: true, save: r })
         } catch (e) { return bad(500, '规则快照处理失败：' + String(e?.message ?? e).slice(0, 160)) }
+      },
+    },
+    /** ShadowRelay v0.3.0 服务器控制 API（可选；连接信息只写画廊自己的本地 0600 文件，不读 ShadowRelay 配置） */
+    '/proxy/shadowrelay/control': {
+      methods: ['GET', 'POST'],
+      handler: (q, body) => {
+        try {
+          if (!body || !Object.keys(body).length) return ok({ config: publicShadowRelayControlConfig(pixiv) })
+          if (body.clear === true) return ok({ config: clearShadowRelayControlConfig(pixiv) })
+          return ok({ config: saveShadowRelayControlConfig(pixiv, body) })
+        } catch (e) {
+          return bad(400, String(e?.message ?? e).slice(0, 240))
+        }
+      },
+    },
+    '/proxy/shadowrelay/control/status': {
+      methods: ['GET'],
+      handler: async () => {
+        const cfg = readShadowRelayControlConfig(pixiv)
+        if (!cfg) return bad(400, '尚未保存 ShadowRelay v0.3.0 控制连接信息（服务器地址 / 端口 / 证书指纹 / 令牌）')
+        try {
+          return ok(await shadowRelayControlStatus(cfg))
+        } catch (e) {
+          return bad(502, '读取 ShadowRelay 控制 API 失败：' + String(e?.message ?? e).slice(0, 260))
+        }
+      },
+    },
+    '/proxy/shadowrelay/control/ensure-pixiv': {
+      methods: ['POST'],
+      handler: async () => {
+        const cfg = readShadowRelayControlConfig(pixiv)
+        if (!cfg) return bad(400, '尚未保存 ShadowRelay v0.3.0 控制连接信息')
+        try {
+          return ok(await ensureShadowRelayPixivRules(cfg))
+        } catch (e) {
+          return bad(502, '通过 Control API 补齐 Pixiv 域名失败：' + String(e?.message ?? e).slice(0, 260))
+        }
       },
     },
 

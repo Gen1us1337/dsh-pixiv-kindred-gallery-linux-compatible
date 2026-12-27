@@ -828,7 +828,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.13.5'
+    const CLIENT_BUILD = '1.14.0'
     /* 壁纸轮「每轮软收藏」的当前值：模块级持有，跑一轮时直接塞进 preset，
        不依赖它和 runOnce 是不是同一个组件作用域。 */
     const PG_WALL_BM = { v: 1500 }
@@ -12992,7 +12992,7 @@ function LookupSheet({ onClose, say, theme = '' }) {
       return h('div', { 'data-pg-h1block': '', 'data-h1c': 'blue', 'data-pg-proxyblock': '' },
         h('div', { 'data-pg-group': '' }, '网络代理（ShadowRelay 兼容）'),
         h('div', { 'data-pg-box': 'group' },
-          h('div', { 'data-pg-note2': '' }, 'ShadowRelay 是「单台自建服务器 + 域名白名单」的本机 HTTP 代理（默认 http://127.0.0.1:17890），不是节点池；没有切换节点 / 出口 IP / 轮换 / 订阅 / 延迟接口。headless Linux 没有浏览器，不需要也不使用 PAC。需要先在终端里运行 shadowrelay-client 并选择开始代理；本插件不会启动、停止或修改 ShadowRelay。'),
+          h('div', { 'data-pg-note2': '' }, 'ShadowRelay 是「单台自建服务器 + 域名白名单」的本机 HTTP 代理（v0.3.0 Windows Relay Air 默认 http://127.0.0.1:17890；若 17890 被占用，Relay Air 会改用随机回环端口，需按 Relay Air 实际显示填写，控制 API 查不到这个本地端口）。v0.3.0 Linux 只发布 server-only，没有 Linux 本地代理客户端；headless Linux 需要另备本地 HTTP 代理。v0.3.0 不再写系统代理 / PAC；本插件不会启动、停止或修改 ShadowRelay。新客户端的规则以服务器为唯一真源（见下方 Control API 面板）；旧版 rules.json 快照只供 v0.2.x / Android 旧客户端核对。vpnAuto 只适用于会持续运行的代理程序；不要用于 ShadowRelay（请在 Relay Air / 旧客户端里手动开启 VPN/代理）。'),
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '8px 0' } },
             h('span', {}, '访问 Pixiv 的代理'),
             h('input', { 'data-pg-input': '', value: form.proxyUrl, placeholder: 'http://127.0.0.1:17890', spellCheck: false, style: { flex: '1 1 300px', minWidth: '200px' }, onChange: (e) => setForm((x) => ({ ...x, proxyUrl: e.target.value })) }),
@@ -13006,7 +13006,7 @@ function LookupSheet({ onClose, say, theme = '' }) {
             h('span', { 'data-pg-note2': '' }, 'only 不会偷偷回退到环境代理或直连')),
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' } },
             h('label', { 'data-pg-check': '' }, h('input', { type: 'checkbox', checked: !!form.vpnAuto, onChange: (e) => setForm((x) => ({ ...x, vpnAuto: e.target.checked })) }), '跑之前自动拉起代理程序'),
-            h('span', { 'data-pg-note2': '' }, '只用于会自己保持运行的 Clash / mihomo / 脚本；不要填 shadowrelay-client（它需要手动在终端菜单启动）')),
+            h('span', { 'data-pg-note2': '' }, '只用于会自己保持运行的 Clash / mihomo / 脚本；不要填 ShadowRelay（v0.3.0 Relay Air 需要管理员开启 Wintun VPN；旧 Linux 终端客户端已弃用）')),
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' } },
             h('span', {}, '代理软件路径（可选）'),
             h('input', { 'data-pg-input': '', value: form.vpnPath, placeholder: '/usr/local/bin/mihomo', spellCheck: false, style: { flex: '1 1 300px', minWidth: '200px' }, onChange: (e) => setForm((x) => ({ ...x, vpnPath: e.target.value })) }),
@@ -13017,16 +13017,121 @@ function LookupSheet({ onClose, say, theme = '' }) {
             h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: () => void refresh(false) }, busy === 'load' ? '检测中…' : '检测本地代理端口'),
             h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: testPixiv }, busy === 'test' ? '测试中…' : '测试经代理访问 Pixiv')),
           h('div', { 'data-pg-note2': '' }, stLine),
-          h('div', { 'data-pg-note2': '' }, '检测只做本机 TCP 端口监听；真实连通由「测试经代理访问 Pixiv」或跑一轮前的预检用插件正式请求栈验证。403 通常是 ShadowRelay 规则没覆盖该域名/端口，请到 ShadowRelay 自己的客户端规则页添加；502/504 通常是上游/目标问题。'),
+          h('div', { 'data-pg-note2': '' }, '检测只做本机 TCP 端口监听；真实连通由「测试经代理访问 Pixiv」或跑一轮前的预检用插件正式请求栈验证。v0.3.0 智能模式未命中服务器规则会本机直连（不再返回 403）；若 Pixiv 需要走服务器，请在下方 Control API 面板核对服务器规则，或在 Relay Air 的规则页 / 服务器控制台补齐。502/504 通常是上游或目标问题。'),
           msg ? h('div', { 'data-pg-note2': '', style: { whiteSpace: 'pre-wrap' } }, msg) : null,
-          h('div', { 'data-pg-note2': '', style: { marginTop: '10px', fontWeight: 700 } }, '规则 JSON（可选，只读检查；只能手动粘贴，无文件导入）'),
-          h('div', { 'data-pg-note2': '' }, '粘贴 ShadowRelay 的 rules.json 或导出的 shadowrelay-rules.json 内容。只接受 domains / ports / ipCidrs（可选 schemaVersion / kind）。不要粘贴 client-bootstrap.json、client.json、server.json 或任何含 token/服务器信息的 JSON。'),
+          h('div', { 'data-pg-note2': '', style: { marginTop: '10px', fontWeight: 700 } }, '旧版 rules.json 快照（仅 v0.2.x / Android 旧客户端；可选只读检查）'),
+          h('div', { 'data-pg-note2': '' }, 'v0.3.0 新客户端（Relay Air）删除了本地 rules.json 与 RelayWebServer / 本地 /api/*，服务器规则只由 server.json 持久化；这里仅供旧版客户端迁移核对。粘贴旧版 rules.json 或导出的 shadowrelay-rules.json 内容，只接受 domains / ports / ipCidrs（可选 schemaVersion / kind）。不要粘贴 client-bootstrap.json、client.json、server.json 或任何含 token/服务器信息的 JSON。'),
           h('textarea', { 'data-pg-input': '', value: rulesText, rows: 7, spellCheck: false, placeholder: '{\n  "schemaVersion": 1,\n  "kind": "shadowrelay-rules",\n  "domains": ["pixiv.net", "pximg.net", "pixiv.org"],\n  "ports": [443, 80],\n  "ipCidrs": []\n}', onChange: (e) => setRulesText(e.target.value), style: { width: '100%', minHeight: '110px', fontFamily: 'monospace', fontSize: '12px' } }),
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '6px 0' } },
             h('button', { 'data-pg-btn': '', 'data-primary': '', type: 'button', disabled: busy !== '' || !rulesText.trim(), onClick: () => void saveRules() }, busy === 'rules' ? '校验中…' : '验证并保存规则快照'),
             rules?.present ? h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: () => void clearRules() }, '清空已保存的规则') : null),
           notes.map((text, i) => h('div', { key: 'pg-sr-note-' + i, 'data-pg-note2': '', style: /^⚠/.test(text) ? { color: '#f59e0b' } : undefined }, text)),
-          h('div', { 'data-pg-note2': '' }, '规则快照只保存在插件自己的目录（~/.dsh/pixiv-duty/shadowrelay-rules.json），不会写入 ~/.config/shadowrelay 或 ShadowRelay 的配置目录；只代表复制时的规则，不代表 ShadowRelay 当前生效规则。'))
+          h('div', { 'data-pg-note2': '' }, '旧版规则快照只保存在插件自己的目录（~/.dsh/pixiv-duty/shadowrelay-rules.json），不会写入 ~/.config/shadowrelay 或 ShadowRelay 的配置目录；只代表旧客户端复制时的规则，不代表 v0.3.0 服务器当前生效规则。'))
+      )
+    }
+
+    /** ShadowRelay v0.3.0 服务器 Control API 管理面板（可选；只读查询 + 显式点击后 rules.add 补 Pixiv 域名） */
+    function ShadowRelayControlPanel() {
+      const [cfg, setCfg] = React.useState(null)
+      const [form, setForm] = React.useState({ host: '', port: '', tlsCertSha256: '', token: '' })
+      const [st, setSt] = React.useState(null)
+      const [busy, setBusy] = React.useState('')
+      const [msg, setMsg] = React.useState('')
+
+      const refresh = React.useCallback(async () => {
+        try {
+          const r = await api('/proxy/shadowrelay/control')
+          const c = r?.config || {}
+          setCfg(c)
+          setForm({ host: c.host || '', port: c.port ? String(c.port) : '', tlsCertSha256: c.tlsCertSha256 || '', token: '' })
+        } catch (e) { setMsg('读取控制连接配置失败：' + String(e?.message ?? e)) }
+      }, [])
+      React.useEffect(() => { void refresh() }, [refresh])
+
+      const save = async () => {
+        setBusy('save'); setMsg('')
+        try {
+          const body = { host: form.host.trim(), port: Number(form.port), tlsCertSha256: form.tlsCertSha256.trim(), clientId: 'pixiv-gallery' }
+          if (form.token.trim()) body.token = form.token.trim()
+          const r = await api('/proxy/shadowrelay/control', body)
+          setCfg(r?.config || null)
+          setForm((f) => ({ ...f, token: '' }))
+          setMsg('控制连接信息已保存（令牌不回显；文件：~/.dsh/pixiv-duty/shadowrelay-control.json，0600）。')
+          return true
+        } catch (e) { setMsg('保存控制连接失败：' + String(e?.message ?? e)); return false }
+        finally { setBusy('') }
+      }
+      const readStatus = async () => {
+        setBusy('status'); setMsg('正在连接 ShadowRelay 控制 API…')
+        try {
+          const r = await api('/proxy/shadowrelay/control/status')
+          setSt(r); setMsg('已读取服务器 hello / config.get / rules.list / channels.list。')
+        } catch (e) { setSt({ ok: false, error: String(e?.message ?? e) }); setMsg('读取服务器状态失败：' + String(e?.message ?? e)) }
+        finally { setBusy('') }
+      }
+      const saveAndRead = async () => { if (await save()) await readStatus() }
+      const ensure = async () => {
+        setBusy('ensure'); setMsg('正在通过 rules.add 补齐 Pixiv 域名…')
+        try {
+          const r = await api('/proxy/shadowrelay/control/ensure-pixiv', {})
+          setSt(r)
+          setMsg(Array.isArray(r?.added) && r.added.length ? ('已通过 rules.add 添加：' + r.added.join('、')) : '服务器规则已覆盖 Pixiv 所需域名（未新增）。')
+        } catch (e) { setMsg('补齐 Pixiv 域名失败：' + String(e?.message ?? e)) }
+        finally { setBusy('') }
+      }
+      const clearCfg = async () => {
+        setBusy('clear'); setMsg('')
+        try {
+          const r = await api('/proxy/shadowrelay/control', { clear: true })
+          setCfg(r?.config || null); setSt(null); setForm({ host: '', port: '', tlsCertSha256: '', token: '' })
+          setMsg('已清除画廊本地保存的控制连接信息（不动 ShadowRelay 配置）。')
+        } catch (e) { setMsg('清除失败：' + String(e?.message ?? e)) }
+        finally { setBusy('') }
+      }
+
+      const rules = st?.rules
+      const cfgSrv = st?.config
+      const cov = st?.coverage
+      const channels = Array.isArray(st?.channels) ? st.channels : []
+      const missingDomains = cov?.missingDomains || []
+      const missingPorts = cov?.missingPorts || []
+      return h('div', { 'data-pg-h1block': '', 'data-h1c': 'blue', 'data-pg-srcontrol': '' },
+        h('div', { 'data-pg-group': '' }, 'ShadowRelay v0.3.0 服务器 Control API（可选）'),
+        h('div', { 'data-pg-box': 'group' },
+          h('div', { 'data-pg-note2': '' }, 'v0.3.0 新客户端（Relay Air）不再有 RelayWebServer / 本地 /api/*；规则与网络配置以服务器为唯一真源。这里通过同一 TLS 1.3 端口的 Control API 做只读查询，并可在你点击后通过 rules.add 补齐 Pixiv 域名。本面板不读取 ShadowRelay 的 client.json / secrets / server.json，也不会改服务器的端口 / IP CIDR / 默认模式 / allowGlobal。'),
+          h('div', { 'data-pg-note2': '' }, '证书指纹为 ShadowRelay 自签证书 DER 的 SHA-256（64 位 hex，来自 bootstrap / 服务器初始化输出）；令牌只经 TLS 发送，保存在画廊自己的 0600 文件中。v0.3.0 Linux 只发布 server-only，没有 Linux 本地代理客户端——若 DSH 跑在 headless Linux，本面板只管理服务器，不能替代本地 HTTP 代理。'),
+          cfg?.configured ? h('div', { 'data-pg-note2': '', style: { color: '#34d399' } }, '已保存控制连接：' + cfg.host + ':' + cfg.port + ' · 指纹 ' + String(cfg.tlsCertSha256 || '').slice(0, 12) + '… · 令牌已保存（不回显）') : h('div', { 'data-pg-note2': '', style: { color: '#f59e0b' } }, '尚未保存 ShadowRelay v0.3.0 控制连接信息'),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '8px 0' } },
+            h('span', {}, '服务器地址'),
+            h('input', { 'data-pg-input': '', value: form.host, placeholder: '127.0.0.1 或服务器域名', spellCheck: false, style: { flex: '1 1 180px', minWidth: '140px' }, onChange: (e) => setForm((x) => ({ ...x, host: e.target.value })) }),
+            h('span', {}, '端口'),
+            h('input', { 'data-pg-input': '', type: 'number', min: 1, max: 65535, value: form.port, placeholder: '19443', style: { width: '100px' }, onChange: (e) => setForm((x) => ({ ...x, port: e.target.value })) })),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' } },
+            h('span', {}, '证书 SHA-256 指纹'),
+            h('input', { 'data-pg-input': '', value: form.tlsCertSha256, placeholder: '64 位十六进制（可含冒号/空格）', spellCheck: false, style: { flex: '1 1 300px', minWidth: '220px', fontFamily: 'monospace', fontSize: '12px' }, onChange: (e) => setForm((x) => ({ ...x, tlsCertSha256: e.target.value })) })),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' } },
+            h('span', {}, '客户端令牌'),
+            h('input', { 'data-pg-input': '', type: 'password', autoComplete: 'off', value: form.token, placeholder: cfg?.tokenSaved ? '已保存，留空不修改' : '16–512 字符（来自 bootstrap / 初始化输出）', spellCheck: false, style: { flex: '1 1 300px', minWidth: '220px' }, onChange: (e) => setForm((x) => ({ ...x, token: e.target.value })) })),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '6px 0' } },
+            h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '', onClick: () => void save() }, busy === 'save' ? '保存中…' : '保存控制连接'),
+            h('button', { 'data-pg-btn': '', 'data-primary': '', type: 'button', disabled: busy !== '', onClick: () => void saveAndRead() }, busy === 'status' ? '读取中…' : '保存并读取服务器'),
+            h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '' || !cfg?.configured, onClick: () => void readStatus() }, busy === 'status' ? '读取中…' : '读取服务器状态'),
+            h('button', { 'data-pg-btn': '', type: 'button', disabled: busy !== '' || !cfg?.configured, onClick: () => void clearCfg() }, busy === 'clear' ? '清除中…' : '清除控制连接')),
+          msg ? h('div', { 'data-pg-note2': '', style: { whiteSpace: 'pre-wrap' } }, msg) : null,
+          st?.ok === false ? h('div', { 'data-pg-note2': '', style: { color: '#f87171' } }, '控制 API 失败：' + String(st.error || '未知错误')) : null,
+          st?.ok ? h('div', { 'data-pg-srstatus': '', style: { marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed rgba(148,163,184,.35)' } },
+            h('div', { 'data-pg-note2': '', style: { fontWeight: 700 } }, '服务器状态（只读）'),
+            h('div', { 'data-pg-note2': '' }, '响应 ' + (st.latencyMs ?? '—') + ' ms · rulesVersion=' + (rules?.rulesVersion ?? '—') + ' · configVersion=' + (cfgSrv?.configVersion ?? '—') + ' · defaultMode=' + (cfgSrv?.defaultMode ?? '—') + ' · 控制通道：在线 ' + channels.filter((x) => x && x.connected).length + ' / 历史 ' + channels.length),
+            h('div', { 'data-pg-note2': '' }, '服务器规则域名（' + ((rules?.domains || []).length) + '）：' + ((rules?.domains || []).join('、') || '（空）')),
+            h('div', { 'data-pg-note2': '' }, '服务器规则端口：' + ((rules?.ports || []).join('、') || '（空）') + ' · IP/CIDR：' + ((rules?.ipCidrs || []).join('、') || '（空）')),
+            cfgSrv ? h('div', { 'data-pg-note2': '' }, 'publicHost:publicPort = ' + (cfgSrv.publicHost || '—') + ':' + (cfgSrv.publicPort ?? '—') + ' · limits=' + JSON.stringify(cfgSrv.limits || {}) + ' · timeouts=' + JSON.stringify(cfgSrv.timeouts || {})) : null,
+            (cov?.warnings || []).map((w, i) => h('div', { key: 'pg-srcov-' + i, 'data-pg-note2': '', style: { color: '#f59e0b' } }, '⚠ ' + w)),
+            cov?.note ? h('div', { 'data-pg-note2': '' }, cov.note) : null,
+            missingDomains.length ? h('div', { style: { marginTop: '4px' } },
+              h('button', { 'data-pg-btn': '', 'data-primary': '', type: 'button', disabled: busy !== '', onClick: () => void ensure() }, busy === 'ensure' ? '补齐中…' : '把缺失的 Pixiv 域名加到服务器（rules.add）')) : null,
+            missingPorts.length ? h('div', { 'data-pg-note2': '', style: { color: '#f59e0b' } }, '缺少端口 ' + missingPorts.join('、') + '：Control API 不能改端口，请在服务器控制台把端口加上（如 443）。') : null,
+            h('div', { 'data-pg-note2': '' }, '只读字段：defaultMode / allowGlobal / ports / ipCidrs；rules.add/remove 只支持域名。切换 smart/global、改端口/默认模式请使用服务器控制台；本插件不监听 rules.changed 事件，规则变化后请重新点「读取服务器状态」。')) : null
+        )
       )
     }
 
@@ -15009,6 +15114,7 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
           reloadMsg || '改了插件代码后点右上角「重启 DSH」：整个 DSH 会关闭并自动重新打开，index.js / lib 的改动全部生效。只改 client.js 重开面板即可，只改 lib\\fastrun.mjs / lib\\vision.mjs 不用重启（跑一轮时热重载）。'),
 
         h(GalleryProxySection, {}),
+        h(ShadowRelayControlPanel, {}),
         h(DutyEmbeddedSection, {}),
         h('div', { 'data-pg-h1block': '', 'data-h1c': 'blue' },
         h('div', { 'data-pg-group': '', 'data-pixiv': '' }, '连接 Pixiv'),

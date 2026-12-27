@@ -12,7 +12,7 @@
 - npm：`dsh-pixiv-kindred-gallery-linux-compatible`
 - GitHub（本分支）：<https://github.com/Gen1us1337/dsh-pixiv-kindred-gallery-linux-compatible>
 - 原作者仓库（推荐优先）：<https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery>
-- 当前版本：**1.13.5**
+- 当前版本：**1.14.0**
 - 目标环境：**headless Linux 上的 DSH 0.3（CLI / web profile）**。运行时代码不含 Windows 专属分支或脚本。
 - 许可：**MIT**（免费使用、修改、再分发；详见 [LICENSE](LICENSE) 与 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
 
@@ -31,7 +31,7 @@
 - **内容筛选**：预设里的「我想看到的内容」会交给看图模型逐张判断，不符合就淘汰且不补位；数量优先的快跑模式不看图。
 - **口味报告**：不再生成 PDF。读取账号偏好后，报告会发到「知心画廊」工作区的固定对话；第一次新建，之后通过 `--session-id` 复用同一个会话，只有会话被删除才重建。
 - **一键复制 / 打包**：图片可走浏览器剪贴板；作品可用系统 7z / zip 打包（详见「headless 限制」）。
-- **ShadowRelay 本地代理**：兼容 ShadowRelay v0.2.2 的本机 HTTP 代理端口与规则快照检查（见下文「ShadowRelay 本地代理」）。
+- **ShadowRelay v0.3.0 集成**：通过服务器 Control API（同一 TLS 1.3 端口）查询 `hello` / `config.get` / `rules.list` / `channels.list`，可在设置里显式点击用 `rules.add` 补齐 Pixiv 域名；同时保留旧版 rules.json 快照核对（仅 v0.2.x / Android 旧客户端）与本地 HTTP 代理端口集成（Windows Relay Air）。详见下文「ShadowRelay 集成（v0.3.0）」。
 
 ## 环境要求
 
@@ -48,7 +48,7 @@
 ## 安装（推荐：npm）
 
 ```bash
-dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.13.5
+dsh plugin --profile web add dsh-pixiv-kindred-gallery-linux-compatible@1.14.0
 ```
 
 然后重启 DSH（有 systemd 就 `systemctl restart <你的 dsh 服务>`，或在终端重新运行 `dsh web`）。重启后：设置里只有一个「Pixiv 知心画廊」；刷 Pixiv 的登录 / 下载 / 定时等设置已并入画廊设置的一处（在设置页里展开「刷 Pixiv（已并入知心画廊）」），不再有独立的「刷 Pixiv」设置页，也不再创建第二个「刷 Pixiv」工作区。侧栏只有「知心画廊」工作区与入口。
@@ -99,33 +99,49 @@ dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery-linux-compa
 - 依赖 Python 的功能（duty 的搜索/详情/保存工具）需要 `python3` 或 `uv`；首次点「安装依赖」会创建 `~/.dsh/pixiv-duty/.venv`。
 - 纯 headless 环境没有图形弹窗；失败原因写在 `gallery.log`、`pixiv-duty/duty.log` 或 `report-session.log`。
 
-## ShadowRelay 本地代理（可选）
+## ShadowRelay 集成（v0.3.0）
 
-[ShadowRelay](https://github.com/Gen1us1337/ShadowRelay) v0.2.2 是「单台自建服务器 + 域名/端口白名单」的**本机 HTTP 代理**，默认监听 `http://127.0.0.1:17890`；它不是节点池/订阅，也没有切换节点、查询出口 IP、轮换 IP、刷新订阅或测节点延迟的控制 API。本插件只通过它公开的本机 HTTP 代理端口发请求（Node 端显式走 `proxyUrl`），**不会启动、停止或修改 ShadowRelay**。PAC 是浏览器用的自动配置脚本，headless Linux 没有浏览器，**不需要也不使用 PAC**。
+[ShadowRelay](https://github.com/Gen1us1337/ShadowRelay) v0.3.0 的架构与 v0.2.x 不同：
 
-**用法**
+- **Windows 客户端是原生 Swing「Relay Air」**，用 Wintun + sing-box 做系统 VPN；本地仍提供 HTTP 代理给 Wintun / 旧浏览器使用（默认 `http://127.0.0.1:17890`，被占用时会用随机回环端口；`/proxy.pac` 仅为旧路径兼容保留，Relay Air 不安装系统代理/PAC）。
+- **规则与配置以服务器为唯一真源**：服务器 `server.json` 是权威；客户端通过同一 TLS 1.3 端口的 Control API 做 `hello / ping / rules.list / rules.add / rules.remove / config.get / channels.list`。v0.3.0 已删除 `RelayWebServer` / 本地 `/api/*`，新客户端也没有本地 rules.json（仅旧 Android / 旧 `--menu` 客户端用于 `RULE_SYNC` 兼容）。
+- **v0.3.0 Linux 发行只包含 server（server-only）**，Linux 终端客户端已弃用、不打包；因此 **headless Linux 上不能再用 ShadowRelay v0.3.0 提供本机 HTTP 代理**。DSH 在 headless Linux 时，本插件只能提供服务器 Control API 规则/配置管理面板（需要服务器连接信息），不能替代本地代理。
 
-1. 先在终端运行 `shadowrelay-client`（headless Linux 用交互菜单；`--ui` 需要桌面，不适用），在菜单里选择开始代理。只有客户端连上你的服务器后，本地 `17890` 才会监听。
+**用法（Windows Relay Air / 已有本地代理）**
+
+1. 用管理员权限启动 Relay Air，配置连接信息并开启 VPN/代理；本地代理默认 `http://127.0.0.1:17890`。若 Relay Air 使用了随机回退端口，请按其界面实际监听端口填写（Control API 不暴露本地 `proxyPort`）。
 2. 打开「设置 → 知心画廊 → 网络代理（ShadowRelay 兼容）」：
-   - 代理填 `http://127.0.0.1:17890`（也可直接点 ShadowRelay 助手里的「填入 ShadowRelay 默认地址」）；
-   - 把「代理使用方式」设为 **`仅用配置代理（only）`**（要强制走 ShadowRelay 时；失败会明确报错，不会回退直连）；`prefer` 会回退到 env 代理/直连，`auto` 保持旧的直连优先行为；
-   - 保持 `vpnAuto=false`；**不要把 `shadowrelay-client` 填进 `vpnPath`**（它启动后停在交互菜单，没有非交互启动参数；插件也不会去拉起它）。
-3. 点「检测本地代理端口」：只做本机回环 TCP 连接；可连即显示「本地 HTTP 代理端口已监听」（不代表上游服务器/白名单一定可用）。真正的验证用「测试经代理访问 Pixiv」（显式真实请求，走插件同一代理栈）；跑一轮前的预检/`ensureProxy` 也会验证。403 通常是 ShadowRelay 规则未覆盖该域名/端口，请到 ShadowRelay 自己的客户端规则页添加；502/504 通常是上游/目标问题。
+   - 代理填 `http://127.0.0.1:17890`（或 Relay Air 实际回环端口），也可点「填入 ShadowRelay 默认地址」；
+   - 「代理使用方式」推荐 **`仅用配置代理（only）`**（失败明确报错，不回退直连）；`prefer` 回退到 env 代理/直连，`auto` 保持旧的直连优先行为；
+   - 保持 `vpnAuto=false`；**不要把 Relay Air 或旧的 `shadowrelay-client` 填进 `vpnPath`**（插件不会拉起/停止/修改 ShadowRelay）。
+3. 点「检测本地代理端口」：只做本机回环 TCP 连接；可连即显示已监听（不代表上游服务器/白名单一定可用）。真实验证用「测试经代理访问 Pixiv」或跑一轮前预检。v0.3.0 **智能模式未命中服务器规则会本机直连（不再拒绝 403）**；502/504 通常是上游/目标问题。需要 Pixiv 走服务器时，用 Control API 面板或 Relay Air 规则页确认服务器规则覆盖 `pixiv.net` / `pximg.net` / `pixiv.org` 与 `443`。
 
 - **登录也走同一代理**（1.13.3 起）：手贴 `refresh_token` 的校验与换取 token 走 `lib/net.mjs` 的 `proxyUrl` / `proxyMode`；账号密码登录的 Playwright/Chromium OAuth 也显式设置 `proxy` 指向同一个 `proxyUrl`。只有 `PIXIV_LOGIN_CDP` 复用你外部已开的 CDP 浏览器时，那个浏览器自己的代理由你的启动环境决定。
 - **登录态判定**（1.13.4 起）：预检先看网页 cookie 的 `/ajax/user/self`；没有网页 cookie 时，只要 `credential.json` 里有 `refresh_token` 就视为已登录（手贴 `refresh_token` 是正式登录方式，App API 主流程靠它，不应被网页游客态误判为「账号未登录」）。作者主页、收藏夹、关注列表等网页 AJAX 功能仍需要浏览器登录导出的 `PHPSESSID` / `device_token`。
 - **所有 Pixiv 业务请求**：API / 搜索 / 详情 / 下载 / 小说正文分别经 `lib/net.mjs` 或 Python MCP（注入同一 `proxyUrl` 环境变量）；`proxyMode=only` 下连「图片直连兜底」也会被禁用，不会绕过代理。视觉模型端点仍按其自身配置直连，不属于 Pixiv 请求。
 - **图片直连兜底**（画廊设置里的开关，默认开）按设计就是**不走代理**：它只在代理与其它路由都失败后，用 Pixiv 图片站固定 IP 直接 TLS 补图（无 SNI、不校验证书），因此不能用于隐藏出口 IP。需要全程只走 ShadowRelay 时请选 `proxyMode=only`（已自动禁用这条旁路），并可在画廊设置里再手动关闭「图片直连兜底」作双保险。
 
-**可选的规则 JSON（只能手动粘贴，不能文件导入）**
+**ShadowRelay v0.3.0 Control API 面板（可选）**
 
-- headless Linux 没有桌面文件选择框，所以规则 JSON 要**自己复制内容、贴进插件设置里的文本框** → 点「验证并保存规则快照」。
-- 只接受 ShadowRelay 的 `rules.json` / 导出的 `shadowrelay-rules.json`：`{ "schemaVersion": 1, "kind": "shadowrelay-rules", "domains": ["pixiv.net", "pximg.net", "pixiv.org"], "ports": [443, 80], "ipCidrs": [] }`（`schemaVersion` / `kind` / `ipCidrs` 可省略；只做白名单字段校验）。
-- **不要粘贴 `client-bootstrap.json`、`client.json`、`server.json` 或任何含 token / 服务器信息的 JSON**；插件会拒绝未知字段，不会回显或保存 token，也不会写日志。若已把令牌粘到别处，请在 ShadowRelay 服务端按其流程轮换。
-- 规范化后的快照只写到插件自己的 `~/.dsh/pixiv-duty/shadowrelay-rules.json`，**不会**写入 `~/.config/shadowrelay` 或 ShadowRelay 的任何配置目录。它只代表你复制那一刻的规则；插件据此提示 `pixiv.net` / `pximg.net` / `pixiv.org` 与端口 `443` 是否覆盖，**不保证** ShadowRelay 当前生效规则或服务端白名单已允许。
-- 不粘贴规则 JSON 也能正常用 ShadowRelay（默认规则通常已包含 `pixiv.net` / `pximg.net` / `pixiv.org` 与 443）；插件只是不会提示域名覆盖情况。ShadowRelay v0.2.2 可从客户端「分流规则 → 导出当前规则…」拿到 `shadowrelay-rules.json`，或直接复制 `~/.config/shadowrelay/rules.json`（Linux）。
+- 需要填写：服务器地址、端口（与隧道同一 TLS 端口）、`tlsCertSha256`（bootstrap / 服务器初始化输出中的证书 DER SHA-256）、客户端令牌。它们只写进画廊自己的 `~/.dsh/pixiv-duty/shadowrelay-control.json`（0600）；插件**不读取** ShadowRelay 的 `client.json` / `secrets/client.token` / `server.json`，也不修改其配置。令牌不会回显、不写日志；如怀疑泄露请在服务端轮换。
+- 面板请求顺序：`hello` → `config.get` → `rules.list` → `channels.list`，显示 `rulesVersion/configVersion/defaultMode/domains/ports/ipCidrs/limits/timeouts/publicHost/publicPort` 与在线/历史通道数；规则变化后请重新点「读取服务器状态」（本插件不订阅 `rules.changed` 事件）。
+- 「把缺失的 Pixiv 域名加到服务器」按钮只调用 `rules.add({domain})`；`rules.remove` 与其它 ops 未暴露 UI。**端口 / IP CIDR / 默认模式 / allowGlobal 不能通过 Control API 修改**（`config.get` 只读），请到服务器控制台改 `server.json`。
+- 协议契约（v0.3.0 / main `1811613`）：帧 `version=1, type=10/11/12, len u16`，API 帧上限 32 KiB；请求信封 `{id,op,token,args,clientId}`，成功响应 `{id,ok:true,data,error:null}`，失败响应 `{id,ok:false,data:null,error}`，事件 `{event:"rules.changed",data}`；错误码 `UNAUTHORIZED / BAD_REQUEST / INTERNAL_ERROR`；`clientId` 固定为 `pixiv-gallery`。TLS 仅 1.3，证书按 DER SHA-256 固定。
 
-**边界**：视觉端点默认继续直连，不经 ShadowRelay（除非该域名/端口也在 ShadowRelay 客户端与服务端白名单里自行配置）；本插件不需要、不会读取 ShadowRelay 的 `client.json` / `secret` / 服务端配置。
+**旧版 rules.json 快照（仅 v0.2.x / Android 旧客户端）**
+
+- v0.3.0 新客户端已没有本地 rules.json；旧版 `rules.json` / `shadowrelay-rules.json` 只用于老客户端 / 迁移核对。粘贴在设置里的文本框 → 只写画廊自己的 `~/.dsh/pixiv-duty/shadowrelay-rules.json`，不会改 ShadowRelay。
+- 只接受 `domains / ports / ipCidrs`（可选 `schemaVersion / kind`）；拒绝 `client-bootstrap.json / client.json / server.json` 或任何含 token / 服务器信息的 JSON。此快照只代表复制时旧版规则，不代表 v0.3.0 服务器当前生效规则；v0.3.0 请以 Control API 面板读取的 `rules.list` 为准。
+- 不粘贴旧快照也能正常用本地代理；v0.3.0 的服务器规则由服务器权威持久化，用面板读取即可。
+
+**仍不兼容 / 限制**
+
+- **headless Linux**：v0.3.0 没有 Linux 本地代理客户端，无法由 ShadowRelay 提供本机 HTTP 代理；需要自备本地 HTTP 代理，或在 Windows 上运行 Relay Air 供同机画廊使用。
+- **本地代理回退端口**：Relay Air 在 17890 被占用时改用随机回环端口，Control API 无法查到该端口；画廊只能探测你填的 `proxyUrl`。
+- **控制 API 只增删域名**：端口 / IP CIDR / 默认模式 / allowGlobal 只读，需在服务器控制台改；`channels.list` 含已断开的历史会话；离线改 `server.json` 需要重启服务端才生效。
+- **不订阅事件**：插件不保持长连接监听 `rules.changed`，规则变化后需手动刷新；也不实现 `RULE_SYNC` / `OPEN_GLOBAL`。
+- **流量边界**：智能模式未命中服务器规则的目标本机直连；全局模式是 Relay Air 的 Wintun 数据面能力（`OPEN_GLOBAL`），画廊只把自身 HTTP 请求交给本机代理端口；UDP / IPv6 / 任意非 TCP 流量不在本插件的代理范围内（见 ShadowRelay `structure/README.md` 边界）。
+- **视觉端点**：仍直连，不经 ShadowRelay（除非其域名/端口另行在 ShadowRelay 服务端白名单中配置）。
 
 ## 常见问题
 
@@ -144,7 +160,7 @@ dsh plugin --profile web add link:/path/to/dsh-pixiv-kindred-gallery-linux-compa
 
 **代理 / 网络**
 - 支持 `PIXIV_GALLERY_PROXY`、`HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`（含小写）以及刷 Pixiv 的 `proxyUrl` 设置；不再读取 Windows 注册表或调用 PowerShell。
-- 用 ShadowRelay 时填 `http://127.0.0.1:17890`，建议把「代理使用方式」设为「仅用配置代理」；它没有节点/出口 IP/轮换接口，详见上文「ShadowRelay 本地代理」。
+- 用 ShadowRelay 时填 `http://127.0.0.1:17890`（v0.3.0 Relay Air 被占用时可能回退随机回环端口，需按实际填写），建议把「代理使用方式」设为「仅用配置代理」；它没有节点/出口 IP/轮换接口，详见上文「ShadowRelay 集成（v0.3.0）」。
 - 直连失败时先看 `gallery.log` 的「路由」记录。
 
 **数据/备份**
@@ -197,6 +213,14 @@ node tools/merge-duty-client.mjs   # 改过 duty/client.js 后重新合并
 - 如要分享其它截图 / 日志 / 预设，请同样先脱敏；本机备份文件（如果保留）不要上传。
 
 ## 更新日志
+
+### 1.14.0
+
+- **ShadowRelay v0.3.0 Control API 适配**：新增 Node 控制客户端（与隧道同一 TLS 1.3 端口；自签证书 DER SHA-256 指纹固定；API 帧 `version=1,type=10/11/12,len u16`、上限 32 KiB；请求 `{id,op,token,args,clientId}` / 响应 `{id,ok,data,error}` / 事件 `rules.changed`）。支持 `hello` / `config.get` / `rules.list` / `channels.list`，以及仅在用户点击时通过 `rules.add` 补齐缺失的 `pixiv.net` / `pximg.net` / `pixiv.org`。
+- **设置页新面板**：保存服务器地址 / 端口 / 证书指纹 / 客户端令牌（只写画廊自己的 `~/.dsh/pixiv-duty/shadowrelay-control.json`，0600；不读 ShadowRelay 的 client/secrets/server 文件，不回显令牌）；显示 `rulesVersion/configVersion/defaultMode/domains/ports/ipCidrs/limits/timeouts/publicHost/publicPort`、在线/历史通道、规则覆盖警告。端口 / IP CIDR / 默认模式 / allowGlobal 只读，需服务器控制台；不订阅 `rules.changed` 事件，需手动刷新。
+- **帮助与文档**：按 v0.3.0 structure 更新 ShadowRelay 说明：Windows Relay Air 为原生 Swing + Wintun 系统 VPN，不再有 `RelayWebServer` / 本地 `/api/*`；新客户端无本地 rules.json；**Linux 为 server-only，没有 Linux 本地代理客户端**，headless Linux 只能使用 Control API 面板管理服务器、不能替代本地 HTTP 代理；本地代理在 17890 被占用时 Relay Air 会回退随机回环端口，Control API 无法查询该端口。旧版 rules.json 快照标注为仅 v0.2.x / Android 兼容核对。
+- **仍不兼容**：v0.3.0 无 Linux 本地代理客户端；Control API 不管理端口/IP CIDR/模式；画廊不订阅长连接事件、不实现 `RULE_SYNC` / `OPEN_GLOBAL`；智能模式未命中规则本机直连；UDP / IPv6 流量不在本插件代理范围。
+- 测试：新增 Control API 帧编解码 / 指纹与令牌校验 / 本地连接配置与路由回归；并用 ShadowRelay v0.3.0 真实服务端验证 hello、config.get、rules.list、channels.list、rules.add/remove、rules.changed 事件与 ensure-pixiv 持久化。
 
 ### 1.13.5
 

@@ -225,7 +225,7 @@ export async function ensureProxy(cfg, { log = () => {}, probeMs = 1500 } = {}) 
   const exe = String(cfg?.vpnPath || '').trim()
   /* ShadowRelay 客户端是交互式终端菜单，没有非交互启动参数；不能 spawn 它（spawn 后会卡在菜单，永远不监听）。 */
   if (cfg?.vpnAuto && exe && isShadowRelayClientPath(exe)) {
-    return { ok: false, error: 'ShadowRelay 没有非交互启动方式：请在终端手动运行 shadowrelay-client 并选择「开始代理」（本插件不会启动、停止或修改 ShadowRelay）' }
+    return { ok: false, error: 'ShadowRelay 没有可由插件调用的非交互启动方式：请在 Windows 上手动开启 Relay Air 的 Wintun VPN/本地代理，或手动启动你的本地代理（本插件不会启动、停止或修改 ShadowRelay）' }
   }
   if (!cfg?.vpnAuto || !exe) {
     const why = !exe ? '没填代理软件路径（设置 → 知心画廊 → 网络代理）' : '自动拉起已关'

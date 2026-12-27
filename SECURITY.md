@@ -8,6 +8,7 @@
 - `~/.dsh/profiles/headless/` 与 `~/.dsh/sessions/` ——报告会话使用的 headless profile 与会话；只写入当前 `DSH_HOME`。
 - 你主动指定的下载目录、输出目录与临时目录。
 - 用户手动粘贴的 ShadowRelay 规则快照（可选）：只把规范化后的 `{schemaVersion, savedAt, domains, ports, ipCidrs}` 写到插件自己的 `~/.dsh/pixiv-duty/shadowrelay-rules.json`（0600）。不会写 ShadowRelay 的 `~/.config/shadowrelay` / `%APPDATA%\\ShadowRelay`，不读取其 `client.json` / `secrets`。
+- ShadowRelay v0.3.0 控制连接（可选）：只把 `{host, port, tlsCertSha256, token, clientId, savedAt}` 写入插件自己的 `~/.dsh/pixiv-duty/shadowrelay-control.json`（0600，原子写）。不读取/不写入 ShadowRelay 的 `client.json` / `secrets/client.token` / `server.json`；令牌只经 TLS 1.3（自签证书按 DER SHA-256 指纹固定）发往用户填写的服务器，不回显、不写日志。
 
 插件读取你配置的 DSH provider / `cordis.patch.yml` 与 `.credentials.yaml` 来获得模型端点与密钥（仅在本机使用）。
 
@@ -17,8 +18,9 @@
 - 不读取浏览器密码库、系统凭据或无关文件。
 - 不会把 API 密钥、cookie 或偏好数据发到所配置的模型端点 / Pixiv 以外的地方（GitHub 更新是用户手动触发的操作）。
 - release 包内不含任何个人账号数据、`gallery.json`、`.npmrc`、日志或个性化预设。
-- 代理助手只对 `proxyUrl` 的**本机回环 HTTP** 端口做 TCP 监听探活；headless Linux 不使用 PAC/浏览器，不访问任意主机，不访问 Pixiv（真正的连通测试是用户显式点击「测试经代理访问 Pixiv」或跑一轮前预检），也不调用不存在的 ShadowRelay 控制 API。
+- 代理助手只对 `proxyUrl` 的**本机回环 HTTP** 端口做 TCP 监听探活；headless Linux 不使用 PAC/浏览器，不访问任意主机，不访问 Pixiv（真正的连通测试是用户显式点击「测试经代理访问 Pixiv」或跑一轮前预检）。只有用户显式点击「保存并读取服务器 / 读取服务器状态 / 把缺失的 Pixiv 域名加到服务器」时，才用保存的连接信息调用 ShadowRelay v0.3.0 Control API（hello / config.get / rules.list / channels.list / rules.add）；不后台轮询、不订阅 rules.changed、不改端口 / IP CIDR / 模式等服务器配置。
 - 规则 JSON 采用顶层白名单，拒绝 `client-bootstrap.json` / `client.json` 等含 token 或服务器信息的文件；拒绝时不回显原 JSON、不写盘、不写日志。若 token 已暴露，请在 ShadowRelay 服务端轮换。
+- 控制 API 只接受自签证书 DER SHA-256 指纹完全匹配的服务器；指纹不匹配、令牌错误或连接失败会在设置页显示错误，且错误信息不包含令牌。
 
 ## 报告安全问题
 

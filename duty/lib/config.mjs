@@ -96,8 +96,8 @@ export const SPEC = {
   dshBin: { type: 'str', def: '', desc: 'dsh 的 bin.js 路径（桌面版找不到时手填）' },
   proxyUrl: { type: 'str', def: '', desc: '访问 Pixiv 的 HTTP 代理，如 http://127.0.0.1:17890（ShadowRelay 默认）或 http://127.0.0.1:7890；空 = 直连' },
   proxyMode: { type: 'str', def: 'auto', desc: '代理使用方式：auto=直连→配置代理→环境代理；prefer=配置代理→环境代理→直连；only=只走配置代理（失败不回退）' },
-  vpnAuto: { type: 'bool', def: true, desc: '跑之前代理端口不通，就自动把下面的代理软件（VPN）拉起来；不要填 shadowrelay-client（它需要手动在终端菜单启动）' },
-  vpnPath: { type: 'str', def: '', desc: '代理软件主程序路径：会自己保持运行的 Clash / mihomo / 脚本等；不要填 shadowrelay-client；空 = 不自动拉' },
+  vpnAuto: { type: 'bool', def: true, desc: '跑之前代理端口不通，就自动把下面的代理软件（VPN）拉起来；不要填 ShadowRelay（v0.3.0 Relay Air 需要管理员手动开启 Wintun VPN/本地代理）' },
+  vpnPath: { type: 'str', def: '', desc: '代理软件主程序路径：会自己保持运行的 Clash / mihomo / 脚本等；不要填 ShadowRelay；空 = 不自动拉' },
   vpnWaitSec: { type: 'num', def: 25, desc: '拉起代理软件后最多等它几秒（等端口起来）' },
 }
 
